@@ -2,18 +2,19 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>Les Nostris</title>
+<title>Les Nostris 0.4</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  html,body{height:100%;overflow:hidden;font-family:Segoe UI,sans-serif;background:#1a2333}
-  canvas{display:block;cursor:grab}canvas:active{cursor:grabbing}
+  html,body{height:100%;overflow:hidden;font-family:Segoe UI,sans-serif;background:#1a2333;user-select:none}
+  canvas{display:block;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
   .hud{position:fixed;top:15px;display:flex;gap:12px;background:rgba(20,30,50,.92);padding:8px 16px;border-radius:15px;border:3px solid #4a6fa5;box-shadow:0 4px 0 rgba(0,0,0,.35);z-index:10}
   #left{left:15px}#right{right:15px}
   .res{display:flex;align-items:center;gap:6px;color:#fff;font-weight:700;font-size:15px;text-shadow:2px 2px 0 rgba(0,0,0,.5)}
+  .res small{font-size:10px;opacity:.6;font-weight:400}
   .ico{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid rgba(255,255,255,.3)}
-  #menu{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:10}
-  .btn{background:linear-gradient(180deg,#6aa0d9,#3d6ba3);border:3px solid #2a4a75;border-radius:12px;padding:8px 10px;cursor:pointer;color:#fff;font-weight:700;font-size:11px;text-align:center;min-width:90px;box-shadow:0 4px 0 #1f3555;transition:transform .1s}
-  .btn:hover{transform:translateY(-2px)}
+  #menu{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:10;flex-wrap:wrap;justify-content:center;max-width:100vw;padding:0 10px}
+  .btn{background:linear-gradient(180deg,#6aa0d9,#3d6ba3);border:3px solid #2a4a75;border-radius:12px;padding:8px 10px;cursor:pointer;color:#fff;font-weight:700;font-size:11px;text-align:center;min-width:88px;box-shadow:0 4px 0 #1f3555;transition:transform .1s}
+  .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #1f3555}
   .btn.active{background:linear-gradient(180deg,#ffcc44,#e6a800);border-color:#b37d00;color:#2a3d5c;box-shadow:0 4px 0 #8a5f00}
   .btn.cancel{background:linear-gradient(180deg,#d94a4a,#a33d3d);border-color:#752a2a}
   .cost{font-size:10px;margin-top:3px;opacity:.9}
@@ -25,13 +26,24 @@
   #name:focus{border-color:#ffcc44}
   #go{padding:14px 40px;font-size:20px;font-weight:700;background:linear-gradient(180deg,#ffcc44,#e6a800);border:3px solid #b37d00;border-radius:12px;cursor:pointer;color:#2a3d5c;box-shadow:0 4px 0 #8a5f00}
   #go:active{transform:translateY(2px);box-shadow:0 2px 0 #8a5f00}
+  #eventModal,#buildingPanel{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .modal-box,.panel-box{background:linear-gradient(180deg,#3d5a7f,#2a4463);padding:25px 30px;border-radius:20px;border:4px solid #6b9bd1;color:#fff;text-align:center;box-shadow:0 8px 0 #1a2a44;max-width:480px;width:100%}
+  .modal-box h2{color:#ffcc44;font-size:22px;margin-bottom:12px}
+  .modal-box p{margin-bottom:20px;font-size:14px;line-height:1.5;opacity:.95}
+  .choices{display:flex;flex-direction:column;gap:10px}
+  .choices button,.panel-box button{padding:12px 20px;font-size:14px;font-weight:700;background:linear-gradient(180deg,#6aa0d9,#3d6ba3);border:3px solid #2a4a75;border-radius:10px;cursor:pointer;color:#fff;box-shadow:0 3px 0 #1f3555;margin:4px}
+  .choices button:active,.panel-box button:active{transform:translateY(2px);box-shadow:0 1px 0 #1f3555}
+  .panel-box h3{color:#ffcc44;font-size:22px;margin-bottom:12px}
+  .effects{margin-bottom:15px;line-height:1.7;font-size:14px}
+  .panel-box button.danger{background:linear-gradient(180deg,#d94a4a,#a33d3d);border-color:#752a2a}
+  #log{position:fixed;bottom:130px;left:50%;transform:translateX(-50%);background:rgba(20,30,50,.95);color:#fff;padding:10px 20px;border-radius:10px;border:2px solid #4a6fa5;font-size:14px;opacity:0;transition:opacity .3s;z-index:10;pointer-events:none;text-align:center;max-width:90vw}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <div class="hud" id="left">
-  <div class="res"><div class="ico" style="background:#e6a800">👥</div><span id="pop">500</span></div>
+  <div class="res"><div class="ico" style="background:#e6a800">👥</div><span id="pop">500</span><small>/<span id="popCap">510</span></small></div>
   <div class="res"><div class="ico" style="background:#7a9a4a">🍖</div><span id="food">180</span></div>
   <div class="res"><div class="ico" style="background:#8a6b4a">🪵</div><span id="wood">90</span></div>
   <div class="res"><div class="ico" style="background:#7a7a8a">🪨</div><span id="stone">45</span></div>
@@ -41,6 +53,9 @@
   <div class="res"><div class="ico" style="background:#4a6fa5">📅</div><span id="year">120</span></div>
 </div>
 <div id="menu"></div>
+<div id="log"></div>
+<div id="eventModal"></div>
+<div id="buildingPanel"></div>
 
 <div id="start">
   <div class="box">
@@ -56,12 +71,34 @@ const c=document.getElementById('c'),x=c.getContext('2d');
 function resize(){c.width=innerWidth;c.height=innerHeight}
 addEventListener('resize',resize);resize();
 
-const B={house:{n:'Maison',w:25,s:15},warehouse:{n:'Entrepôt',w:20,s:0},cabin:{n:'Cabane',w:15,s:5},sanctuary:{n:'Sanctuaire',w:20,s:20},workshop:{n:'Atelier',w:30,s:15},tower:{n:'Tour de guet',w:15,s:10}};
+// ============ CONFIG ============
+const B={
+  house:{n:'Maison',w:25,s:15},
+  warehouse:{n:'Entrepôt',w:20,s:0},
+  cabin:{n:'Cabane',w:15,s:5},
+  sanctuary:{n:'Sanctuaire',w:20,s:20},
+  workshop:{n:'Atelier',w:30,s:15},
+  tower:{n:'Tour',w:15,s:10}
+};
+
+// Effets de chaque bâtiment
+const EFF={
+  house:{pop:10},
+  warehouse:{storage:50},
+  cabin:{food:8,pop:2},
+  sanctuary:{mood:3},
+  workshop:{wood:5},
+  tower:{defense:1}
+};
+
+// Valeurs de base
+const BASE={popCap:500,foodStore:200,woodStore:150,stoneStore:100,foodBase:0};
 
 const G={started:false,chief:'',year:120,r:{pop:500,food:180,wood:90,stone:45,mood:65},buildings:[],terrain:[],mode:null,cam:{x:0,y:0,z:1},timer:0,hover:null};
 
 const T=60,W=40,H=30;
 
+// ============ TERRAIN ============
 function genTerrain(){
   for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){
     const n=Math.random();let t='snow';
@@ -70,43 +107,33 @@ function genTerrain(){
   }
 }
 const tAt=(xx,y)=>G.terrain.find(t=>t.x===xx&&t.y===y);
-const bAt=(xx,y)=>G.buildings.find(b=>b.x===xx&&b.y===y);
+const bAt=(xx,y)=>G.buildings.find(b=>b.x===xx&&b.y===yy);
 
-let drag=false,ds={x:0,y:0},cs={x:0,y:0};
-c.addEventListener('mousedown',e=>{
-  if(e.button!==0)return;
-  if(G.mode){const t=s2t(e.clientX,e.clientY);place(t.x,t.y);return}
-  drag=true;ds={x:e.clientX,y:e.clientY};cs={x:G.cam.x,y:G.cam.y};
-});
-c.addEventListener('mousemove',e=>{
-  if(drag){G.cam.x=cs.x-(e.clientX-ds.x)/G.cam.z;G.cam.y=cs.y-(e.clientY-ds.y)/G.cam.z;clamp()}
-  G.hover=s2t(e.clientX,e.clientY);
-});
-c.addEventListener('mouseup',()=>drag=false);
-c.addEventListener('wheel',e=>{e.preventDefault();G.cam.z=Math.max(.4,Math.min(2.5,G.cam.z*(e.deltaY<0?1.1:.9)));clamp()},{passive:false});
-c.addEventListener('contextmenu',e=>{e.preventDefault();if(G.mode){G.mode=null;updMenu()}});
-
-function clamp(){
-  const vw=c.width/G.cam.z,vh=c.height/G.cam.z;
-  G.cam.x=Math.max(-100,Math.min(W*T-vw+100,G.cam.x));
-  G.cam.y=Math.max(-100,Math.min(H*T-vh+100,G.cam.y));
-}
-function s2w(sx,sy){return{x:sx/G.cam.z+G.cam.x,y:sy/G.cam.z+G.cam.y}}
-function s2t(sx,sy){const w=s2w(sx,sy);return{x:Math.floor(w.x/T),y:Math.floor(w.y/T)}}
-
-function place(tx,ty){
-  if(tx<0||ty<0||tx>=W||ty>=H)return;
-  const t=tAt(tx,ty);if(t&&t.type!=='snow')return;
-  if(bAt(tx,ty))return;
-  const d=B[G.mode];
-  if(G.r.wood<d.w||G.r.stone<d.s)return;
-  G.r.wood-=d.w;G.r.stone-=d.s;
-  G.buildings.push({x:tx,y:ty,type:G.mode,built:performance.now()});
-  updHUD();G.mode=null;updMenu();
+// ============ TOTAUX BÂTIMENTS ============
+function getTotals(){
+  const t={pop:0,storage:0,mood:0,wood:0,food:0,defense:0};
+  for(const b of G.buildings){
+    const e=EFF[b.type];
+    for(const k in e)t[k]=(t[k]||0)+e[k];
+  }
+  return t;
 }
 
+// ============ LOG ============
+let logTimer=null;
+function addLog(msg){
+  const el=document.getElementById('log');
+  el.textContent=msg;
+  el.style.opacity=1;
+  clearTimeout(logTimer);
+  logTimer=setTimeout(()=>{el.style.opacity=0},4000);
+}
+
+// ============ HUD ============
 function updHUD(){
+  const t=getTotals();
   document.getElementById('pop').textContent=G.r.pop;
+  document.getElementById('popCap').textContent=BASE.popCap+t.pop;
   document.getElementById('food').textContent=G.r.food;
   document.getElementById('wood').textContent=G.r.wood;
   document.getElementById('stone').textContent=G.r.stone;
@@ -114,6 +141,7 @@ function updHUD(){
   document.getElementById('year').textContent=G.year;
 }
 
+// ============ MENU ============
 function updMenu(){
   const m=document.getElementById('menu');m.innerHTML='';
   for(const k in B){
@@ -133,84 +161,141 @@ function updMenu(){
   }
 }
 
-function drawTree(sx,sy,v){
-  const s=.8+v*.4;
-  x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(sx,sy+12,18*s,6*s,0,0,7);x.fill();
-  x.fillStyle='#5a3a1a';x.fillRect(sx-3,sy-5,6,20);
-  for(let i=0;i<3;i++){
-    const yo=-25-i*12,w=22*s-i*4;
-    x.fillStyle=['#2a5a3a','#306a4a','#3a7a5a'][i];
-    x.beginPath();x.moveTo(sx,sy+yo-18*s);x.lineTo(sx-w,sy+yo+5);x.lineTo(sx+w,sy+yo+5);x.closePath();x.fill();
-    x.strokeStyle='#1a3a2a';x.lineWidth=2;x.stroke();
+// ============ PLACEMENT ============
+function place(tx,ty){
+  if(tx<0||ty<0||tx>=W||ty>=H)return;
+  const t=tAt(tx,ty);if(t&&t.t!=='snow')return;
+  if(bAt(tx,ty))return;
+  const d=B[G.mode];
+  if(G.r.wood<d.w||G.r.stone<d.s){addLog('❌ Ressources insuffisantes');return}
+  G.r.wood-=d.w;G.r.stone-=d.s;
+  G.buildings.push({x:tx,y:ty,type:G.mode,built:performance.now()});
+  addLog(`✅ ${d.n} construit`);
+  updHUD();G.mode=null;updMenu();
+}
+
+// ============ CLIC BÂTIMENT ============
+function handleBuildingClick(tx,ty){
+  const b=bAt(tx,ty);
+  if(!b)return;
+  showBuildingPanel(b);
+}
+
+function showBuildingPanel(b){
+  const d=B[b.type],e=EFF[b.type];
+  let eff='';
+  if(e.pop)eff+=`👥 +${e.pop} capacité population<br>`;
+  if(e.storage)eff+=`📦 +${e.storage} stockage max<br>`;
+  if(e.mood)eff+=`😊 +${e.mood} humeur/an<br>`;
+  if(e.wood)eff+=`🪵 +${e.wood} bois/an<br>`;
+  if(e.food)eff+=`🍖 +${e.food} nourriture/an<br>`;
+  if(e.defense)eff+=`🛡️ +${e.defense} défense<br>`;
+  const p=document.getElementById('buildingPanel');
+  p.innerHTML=`<div class="panel-box">
+    <h3>${d.n}</h3>
+    <div class="effects">${eff||'Aucun effet'}</div>
+    <button onclick="closePanel()">Fermer</button>
+    <button class="danger" onclick="demolish(${b.x},${b.y})">Démolir (rend 50%)</button>
+  </div>`;
+  p.style.display='flex';
+}
+window.closePanel=()=>{document.getElementById('buildingPanel').style.display='none'};
+window.demolish=(x,y)=>{
+  const i=G.buildings.findIndex(b=>b.x===x&&b.y===y);
+  if(i<0)return;
+  const b=G.buildings[i],d=B[b.type];
+  G.r.wood+=Math.floor(d.w*.5);
+  G.r.stone+=Math.floor(d.s*.5);
+  G.buildings.splice(i,1);
+  closePanel();updHUD();
+  addLog('🏚️ Bâtiment démoli');
+};
+
+// ============ ÉVÉNEMENTS ============
+const EVENTS=[
+  {t:'🐺 Chasse au loup',d:'Un loup nostrisien à un œil rôde près du village. Sa viande vaut cher.',
+   c:[{l:'Lancer une chasse',r:()=>{G.r.food+=40;G.r.mood=Math.min(100,G.r.mood+3);addLog('🍖 Chasse réussie ! +40 nourriture')}},
+      {l:'Rester prudents',r:()=>{addLog('Le loup est reparti.')}}]},
+  {t:'👨‍👦 Conflit de pères',d:'Un jeune homme de 18 ans affronte son père selon la tradition nostrisienne.',
+   c:[{l:'Laisser faire la tradition',r:()=>{if(Math.random()<.5){G.r.pop-=1;G.r.mood-=2;addLog('⚔️ Le père a péri. -1 population')}else{addLog('Le fils a perdu son statut.')}}},
+      {l:'Interdire le combat',r:()=>{G.r.mood=Math.max(0,G.r.mood-5);addLog('😠 La tradition est brisée. -5 humeur')}}]},
+  {t:'🌌 Enfant à visions',d:'Un enfant naît avec des yeux brillants. Il voit ce que les autres ne voient pas.',
+   c:[{l:'En faire un chaman',r:()=>{G.r.mood=Math.min(100,G.r.mood+10);addLog('✨ Un nouveau chaman voit le jour. +10 humeur')}},
+      {l:'Le laisser vivre normalement',r:()=>{addLog("L'enfant grandit comme les autres.")}}]},
+  {t:'🍻 Fête du village',d:'Les Nostris veulent festoyer. Il faut de la nourriture pour tous.',
+   c:[{l:'Organiser la fête (-30 nourriture)',r:()=>{if(G.r.food>=30){G.r.food-=30;G.r.mood=Math.min(100,G.r.mood+15);addLog('🍻 Fête mémorable ! +15 humeur')}else{G.r.mood=Math.max(0,G.r.mood-5);addLog('❌ Pas assez de nourriture')}}},
+      {l:'Refuser',r:()=>{G.r.mood=Math.max(0,G.r.mood-3);addLog('😐 Le chef est sévère. -3 humeur')}}]},
+  {t:'🚶 Visiteurs étrangers',d:'Des étrangers arrivent, affamés. Ils demandent l\'hospitalité nostrisienne.',
+   c:[{l:'Les accueillir (-20 nourriture)',r:()=>{if(G.r.food>=20){G.r.food-=20;G.r.mood=Math.min(100,G.r.mood+5);G.r.pop+=3;addLog('🤝 Les visiteurs rejoignent le village. +3 pop')}else{addLog('❌ Pas assez de nourriture')}}},
+      {l:'Les chasser',r:()=>{G.r.mood=Math.max(0,G.r.mood-5);addLog('🚫 Les étrangers repartent furieux. -5 humeur')}}]},
+  {t:'🤒 Maladie',d:'Une fièvre se répand dans les habitations. Les chamans peuvent aider.',
+   c:[{l:'Soigner avec les chamans (-10 bois)',r:()=>{if(G.r.wood>=10){G.r.wood-=10;addLog('💊 Les chamans contiennent la maladie.')}else{G.r.pop-=Math.floor(G.r.pop*.05);addLog('😷 Beaucoup tombent malades.')}}},
+      {l:'Ne rien faire',r:()=>{G.r.pop-=Math.floor(G.r.pop*.08);G.r.mood=Math.max(0,G.r.mood-5);addLog('☠️ La maladie fait des ravages.')}}]}
+];
+window._evOpen=false;
+function triggerEvent(){
+  if(window._evOpen)return;
+  const ev=EVENTS[Math.floor(Math.random()*EVENTS.length)];
+  window._evOpen=true;window._ev=ev;
+  const m=document.getElementById('eventModal');
+  m.innerHTML=`<div class="modal-box">
+    <h2>${ev.t}</h2><p>${ev.d}</p>
+    <div class="choices">${ev.c.map((ch,i)=>`<button onclick="pickChoice(${i})">${ch.l}</button>`).join('')}</div>
+  </div>`;
+  m.style.display='flex';
+}
+window.pickChoice=(i)=>{
+  window._ev.c[i].r();
+  document.getElementById('eventModal').style.display='none';
+  window._evOpen=false;window._ev=null;
+  updHUD();
+};
+
+// ============ ANNÉE ============
+function yearTick(){
+  G.year++;
+  const t=getTotals();
+  const maxFood=BASE.foodStore+t.storage;
+  const maxWood=BASE.woodStore+t.storage;
+  const maxStone=BASE.stoneStore+t.storage;
+
+  // Consommation & production nourriture
+  const consumption=Math.floor(G.r.pop/25);
+  const prodFood=BASE.foodBase+t.food;
+  G.r.food=Math.max(0,Math.min(maxFood,G.r.food+prodFood-consumption));
+
+  // Production bois
+  G.r.wood=Math.min(maxWood,G.r.wood+t.wood);
+
+  // Humeur
+  if(G.r.food>0){G.r.mood=Math.min(100,G.r.mood+t.mood)}
+  else{G.r.mood=Math.max(0,G.r.mood-10)}
+  if(G.r.food===0&&prodFood<consumption){G.r.mood=Math.max(0,G.r.mood-5)}
+
+  // Population
+  const cap=BASE.popCap+t.pop;
+  if(G.r.food>consumption*1.5&&G.r.mood>40&&G.r.pop<cap){
+    const g=Math.max(1,Math.floor(G.r.pop*.03));
+    G.r.pop=Math.min(cap,G.r.pop+g);
+  }else if(G.r.mood<20||G.r.food<consumption*.5){
+    G.r.pop=Math.max(100,G.r.pop-Math.floor(G.r.pop*.02));
   }
-  x.fillStyle='#fff';x.beginPath();x.moveTo(sx,sy-25-18*s);x.lineTo(sx-8,sy-20);x.lineTo(sx+8,sy-20);x.closePath();x.fill();
+
+  addLog(`📅 Année ${G.year}`);
+  if(Math.random()<.4)triggerEvent();
+  updHUD();
 }
 
-function drawRock(sx,sy,v){
-  const s=.8+v*.4;
-  x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(sx,sy+10,16*s,5*s,0,0,7);x.fill();
-  x.fillStyle='#8a8a9a';x.strokeStyle='#4a4a5a';x.lineWidth=2;
-  x.beginPath();x.moveTo(sx-16*s,sy+5);x.lineTo(sx-12*s,sy-8*s);x.lineTo(sx-4*s,sy-12*s);x.lineTo(sx+6*s,sy-10*s);x.lineTo(sx+14*s,sy-2*s);x.lineTo(sx+12*s,sy+6);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#fff';x.beginPath();x.moveTo(sx-12*s,sy-8*s);x.lineTo(sx-4*s,sy-12*s);x.lineTo(sx+6*s,sy-10*s);x.lineTo(sx+2*s,sy-6*s);x.closePath();x.fill();
-}
-
-function drawMountain(sx,sy){
-  x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(sx,sy+18,28,8,0,0,7);x.fill();
-  x.fillStyle='#5a6a7a';x.strokeStyle='#2a3a4a';x.lineWidth=3;
-  x.beginPath();x.moveTo(sx-28,sy+14);x.lineTo(sx,sy-30);x.lineTo(sx+28,sy+14);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#fff';x.beginPath();x.moveTo(sx,sy-30);x.lineTo(sx-12,sy-6);x.lineTo(sx-4,sy-10);x.lineTo(sx+2,sy-4);x.lineTo(sx+10,sy-12);x.closePath();x.fill();
-}
-
-function dHouse(){
-  x.fillStyle='#c97a4a';x.strokeStyle='#5a3a1a';x.lineWidth=3;
-  x.beginPath();x.moveTo(-22,8);x.lineTo(-22,-12);x.lineTo(0,-28);x.lineTo(22,-12);x.lineTo(22,8);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#fff';x.beginPath();x.moveTo(-22,-12);x.lineTo(0,-28);x.lineTo(22,-12);x.lineTo(16,-8);x.lineTo(0,-20);x.lineTo(-16,-8);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#5a3a1a';x.fillRect(-6,-4,12,12);
-  x.fillStyle='#ffcc44';x.beginPath();x.arc(11,-6,4,0,7);x.fill();x.stroke();
-}
-function dWarehouse(){
-  x.fillStyle='#8a6b4a';x.strokeStyle='#4a3a2a';x.lineWidth=3;
-  x.beginPath();x.rect(-24,-14,48,22);x.fill();x.stroke();
-  x.fillStyle='#6a4b2a';x.beginPath();x.rect(-26,-20,52,8);x.fill();x.stroke();
-  x.fillStyle='#fff';x.beginPath();x.rect(-26,-22,52,4);x.fill();
-  x.fillStyle='#4a3a2a';x.fillRect(-8,-6,16,14);
-  x.fillStyle='#a87a4a';x.fillRect(-22,4,8,6);x.fillRect(-12,4,8,6);
-  x.strokeStyle='#4a3a2a';x.lineWidth=1.5;x.strokeRect(-22,4,8,6);x.strokeRect(-12,4,8,6);
-}
-function dCabin(){
-  x.fillStyle='#a0623a';x.strokeStyle='#4a2a1a';x.lineWidth=3;
-  x.beginPath();x.moveTo(-16,6);x.lineTo(-16,-8);x.lineTo(0,-20);x.lineTo(16,-8);x.lineTo(16,6);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#fff';x.beginPath();x.moveTo(-18,-8);x.lineTo(0,-22);x.lineTo(18,-8);x.lineTo(14,-5);x.lineTo(0,-17);x.lineTo(-14,-5);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#3a1a0a';x.fillRect(-4,-2,8,8);
-}
-function dSanctuary(){
-  x.fillStyle='#4a3a5a';x.strokeStyle='#2a1a3a';x.lineWidth=3;
-  x.beginPath();x.moveTo(-20,10);x.lineTo(-20,-8);x.lineTo(-10,-14);x.lineTo(0,-22);x.lineTo(10,-14);x.lineTo(20,-8);x.lineTo(20,10);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#9a4aff';x.beginPath();x.arc(0,-6,4,0,7);x.fill();
-  x.fillStyle='#e6b0ff';x.beginPath();x.arc(0,-6,2,0,7);x.fill();
-  x.fillStyle='#6a3a1a';x.fillRect(-3,-30,6,14);
-  x.fillStyle='#fff';x.beginPath();x.arc(0,-32,4,0,7);x.fill();
-  x.strokeStyle='#2a1a3a';x.lineWidth=2;x.stroke();
-  x.fillStyle='#2a1a3a';x.beginPath();x.arc(-1.5,-33,.8,0,7);x.arc(1.5,-33,.8,0,7);x.fill();
-}
-function dWorkshop(){
-  x.fillStyle='#6a7a8a';x.strokeStyle='#3a4a5a';x.lineWidth=3;
-  x.beginPath();x.rect(-22,-10,44,18);x.fill();x.stroke();
-  x.fillStyle='#8a9aaa';x.beginPath();x.moveTo(-24,-10);x.lineTo(-16,-20);x.lineTo(16,-20);x.lineTo(24,-10);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#fff';x.beginPath();x.moveTo(-16,-20);x.lineTo(16,-20);x.lineTo(20,-16);x.lineTo(-20,-16);x.closePath();x.fill();
-  x.fillStyle='#5a6a7a';x.fillRect(14,-30,6,14);x.strokeRect(14,-30,6,14);
-  x.fillStyle='rgba(200,200,200,.6)';x.beginPath();x.arc(17,-34,3,0,7);x.arc(20,-40,4,0,7);x.fill();
-  x.fillStyle='#3a4a5a';x.fillRect(-6,-2,12,10);
-}
-function dTower(){
-  x.fillStyle='#9a8a6a';x.strokeStyle='#5a4a3a';x.lineWidth=3;
-  x.beginPath();x.moveTo(-14,10);x.lineTo(-12,-32);x.lineTo(12,-32);x.lineTo(14,10);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#7a6a4a';x.beginPath();x.moveTo(-18,-32);x.lineTo(-14,-42);x.lineTo(14,-42);x.lineTo(18,-32);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#fff';x.beginPath();x.moveTo(-14,-42);x.lineTo(14,-42);x.lineTo(16,-38);x.lineTo(-16,-38);x.closePath();x.fill();
-  x.fillStyle='#ffcc44';x.fillRect(-2,-22,4,5);x.fillRect(-2,-12,4,5);
-  x.fillStyle='#8a3a3a';x.beginPath();x.moveTo(0,-42);x.lineTo(0,-52);x.lineTo(12,-47);x.closePath();x.fill();
-  x.strokeStyle='#5a2a2a';x.lineWidth=1;x.stroke();
-}
+// ============ DESSIN (inchangé) ============
+function drawTree(sx,sy,v){const s=.8+v*.4;x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(sx,sy+12,18*s,6*s,0,0,7);x.fill();x.fillStyle='#5a3a1a';x.fillRect(sx-3,sy-5,6,20);for(let i=0;i<3;i++){const yo=-25-i*12,w=22*s-i*4;x.fillStyle=['#2a5a3a','#306a4a','#3a7a5a'][i];x.beginPath();x.moveTo(sx,sy+yo-18*s);x.lineTo(sx-w,sy+yo+5);x.lineTo(sx+w,sy+yo+5);x.closePath();x.fill();x.strokeStyle='#1a3a2a';x.lineWidth=2;x.stroke();}x.fillStyle='#fff';x.beginPath();x.moveTo(sx,sy-25-18*s);x.lineTo(sx-8,sy-20);x.lineTo(sx+8,sy-20);x.closePath();x.fill();}
+function drawRock(sx,sy,v){const s=.8+v*.4;x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(sx,sy+10,16*s,5*s,0,0,7);x.fill();x.fillStyle='#8a8a9a';x.strokeStyle='#4a4a5a';x.lineWidth=2;x.beginPath();x.moveTo(sx-16*s,sy+5);x.lineTo(sx-12*s,sy-8*s);x.lineTo(sx-4*s,sy-12*s);x.lineTo(sx+6*s,sy-10*s);x.lineTo(sx+14*s,sy-2*s);x.lineTo(sx+12*s,sy+6);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(sx-12*s,sy-8*s);x.lineTo(sx-4*s,sy-12*s);x.lineTo(sx+6*s,sy-10*s);x.lineTo(sx+2*s,sy-6*s);x.closePath();x.fill();}
+function drawMountain(sx,sy){x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(sx,sy+18,28,8,0,0,7);x.fill();x.fillStyle='#5a6a7a';x.strokeStyle='#2a3a4a';x.lineWidth=3;x.beginPath();x.moveTo(sx-28,sy+14);x.lineTo(sx,sy-30);x.lineTo(sx+28,sy+14);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(sx,sy-30);x.lineTo(sx-12,sy-6);x.lineTo(sx-4,sy-10);x.lineTo(sx+2,sy-4);x.lineTo(sx+10,sy-12);x.closePath();x.fill();}
+function dHouse(){x.fillStyle='#c97a4a';x.strokeStyle='#5a3a1a';x.lineWidth=3;x.beginPath();x.moveTo(-22,8);x.lineTo(-22,-12);x.lineTo(0,-28);x.lineTo(22,-12);x.lineTo(22,8);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(-22,-12);x.lineTo(0,-28);x.lineTo(22,-12);x.lineTo(16,-8);x.lineTo(0,-20);x.lineTo(-16,-8);x.closePath();x.fill();x.stroke();x.fillStyle='#5a3a1a';x.fillRect(-6,-4,12,12);x.fillStyle='#ffcc44';x.beginPath();x.arc(11,-6,4,0,7);x.fill();x.stroke();}
+function dWarehouse(){x.fillStyle='#8a6b4a';x.strokeStyle='#4a3a2a';x.lineWidth=3;x.beginPath();x.rect(-24,-14,48,22);x.fill();x.stroke();x.fillStyle='#6a4b2a';x.beginPath();x.rect(-26,-20,52,8);x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.rect(-26,-22,52,4);x.fill();x.fillStyle='#4a3a2a';x.fillRect(-8,-6,16,14);x.fillStyle='#a87a4a';x.fillRect(-22,4,8,6);x.fillRect(-12,4,8,6);x.strokeStyle='#4a3a2a';x.lineWidth=1.5;x.strokeRect(-22,4,8,6);x.strokeRect(-12,4,8,6);}
+function dCabin(){x.fillStyle='#a0623a';x.strokeStyle='#4a2a1a';x.lineWidth=3;x.beginPath();x.moveTo(-16,6);x.lineTo(-16,-8);x.lineTo(0,-20);x.lineTo(16,-8);x.lineTo(16,6);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(-18,-8);x.lineTo(0,-22);x.lineTo(18,-8);x.lineTo(14,-5);x.lineTo(0,-17);x.lineTo(-14,-5);x.closePath();x.fill();x.stroke();x.fillStyle='#3a1a0a';x.fillRect(-4,-2,8,8);}
+function dSanctuary(){x.fillStyle='#4a3a5a';x.strokeStyle='#2a1a3a';x.lineWidth=3;x.beginPath();x.moveTo(-20,10);x.lineTo(-20,-8);x.lineTo(-10,-14);x.lineTo(0,-22);x.lineTo(10,-14);x.lineTo(20,-8);x.lineTo(20,10);x.closePath();x.fill();x.stroke();x.fillStyle='#9a4aff';x.beginPath();x.arc(0,-6,4,0,7);x.fill();x.fillStyle='#e6b0ff';x.beginPath();x.arc(0,-6,2,0,7);x.fill();x.fillStyle='#6a3a1a';x.fillRect(-3,-30,6,14);x.fillStyle='#fff';x.beginPath();x.arc(0,-32,4,0,7);x.fill();x.strokeStyle='#2a1a3a';x.lineWidth=2;x.stroke();x.fillStyle='#2a1a3a';x.beginPath();x.arc(-1.5,-33,.8,0,7);x.arc(1.5,-33,.8,0,7);x.fill();}
+function dWorkshop(){x.fillStyle='#6a7a8a';x.strokeStyle='#3a4a5a';x.lineWidth=3;x.beginPath();x.rect(-22,-10,44,18);x.fill();x.stroke();x.fillStyle='#8a9aaa';x.beginPath();x.moveTo(-24,-10);x.lineTo(-16,-20);x.lineTo(16,-20);x.lineTo(24,-10);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(-16,-20);x.lineTo(16,-20);x.lineTo(20,-16);x.lineTo(-20,-16);x.closePath();x.fill();x.fillStyle='#5a6a7a';x.fillRect(14,-30,6,14);x.strokeRect(14,-30,6,14);x.fillStyle='rgba(200,200,200,.6)';x.beginPath();x.arc(17,-34,3,0,7);x.arc(20,-40,4,0,7);x.fill();x.fillStyle='#3a4a5a';x.fillRect(-6,-2,12,10);}
+function dTower(){x.fillStyle='#9a8a6a';x.strokeStyle='#5a4a3a';x.lineWidth=3;x.beginPath();x.moveTo(-14,10);x.lineTo(-12,-32);x.lineTo(12,-32);x.lineTo(14,10);x.closePath();x.fill();x.stroke();x.fillStyle='#7a6a4a';x.beginPath();x.moveTo(-18,-32);x.lineTo(-14,-42);x.lineTo(14,-42);x.lineTo(18,-32);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(-14,-42);x.lineTo(14,-42);x.lineTo(16,-38);x.lineTo(-16,-38);x.closePath();x.fill();x.fillStyle='#ffcc44';x.fillRect(-2,-22,4,5);x.fillRect(-2,-12,4,5);x.fillStyle='#8a3a3a';x.beginPath();x.moveTo(0,-42);x.lineTo(0,-52);x.lineTo(12,-47);x.closePath();x.fill();x.strokeStyle='#5a2a2a';x.lineWidth=1;x.stroke();}
 
 const draws={house:dHouse,warehouse:dWarehouse,cabin:dCabin,sanctuary:dSanctuary,workshop:dWorkshop,tower:dTower};
 
@@ -233,63 +318,6 @@ function drawGrid(){
 function drawPreview(t){
   if(!t||t.x<0||t.y<0||t.x>=W||t.y>=H)return;
   const sx=t.x*T+T/2,sy=t.y*T+T/2;
-  const ter=tAt(t.x,t.y),canB=!ter||ter.type==='snow',occ=bAt(t.x,t.y);
+  const ter=tAt(t.x,t.y),canB=!ter||ter.t==='snow',occ=bAt(t.x,t.y);
   const d=B[G.mode],canA=G.r.wood>=d.w&&G.r.stone>=d.s;
-  x.fillStyle=(canB&&!occ&&canA)?'rgba(0,255,100,.35)':'rgba(255,50,50,.4)';
-  x.fillRect(t.x*T,t.y*T,T,T);
-  x.save();x.globalAlpha=.6;x.translate(sx,sy);draws[G.mode]();x.restore();
-}
-
-let last=performance.now();
-function render(now=performance.now()){
-  const dt=now-last;last=now;
-  const g=x.createLinearGradient(0,0,0,c.height);
-  g.addColorStop(0,'#a8c8e0');g.addColorStop(1,'#d8e8f0');
-  x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
-  if(!G.started){requestAnimationFrame(render);return}
-
-  G.timer+=dt;
-  if(G.timer>=30000){
-    G.timer=0;G.year++;
-    G.r.food=Math.max(0,G.r.food-Math.floor(G.r.pop/50));
-    G.r.mood=Math.max(0,G.r.mood-1);
-    updHUD();
-  }
-
-  x.save();x.scale(G.cam.z,G.cam.z);x.translate(-G.cam.x,-G.cam.y);
-  for(const t of G.terrain){
-    const sx=t.x*T+T/2,sy=t.y*T+T/2;
-    if(t.type==='tree')drawTree(sx,sy,t.v);
-    else if(t.type==='rock')drawRock(sx,sy,t.v);
-    else if(t.type==='mountain')drawMountain(sx,sy);
-  }
-  if(G.mode)drawGrid();
-  const sorted=[...G.buildings].sort((a,b)=>a.y-b.y);
-  for(const b of sorted)drawBuilding(b,b.x*T+T/2,b.y*T+T/2);
-  if(G.mode&&G.hover)drawPreview(G.hover);
-  x.restore();
-  requestAnimationFrame(render);
-}
-
-document.getElementById('go').onclick=()=>{
-  G.chief=document.getElementById('name').value.trim()||'Chef sans nom';
-  G.started=true;genTerrain();
-  const cx=Math.floor(W/2),cy=Math.floor(H/2);
-  for(let y=cy-3;y<=cy+3;y++)for(let xx=cx-3;xx<=cx+3;xx++){
-    const t=tAt(xx,y);if(t)t.type='snow';
-  }
-  const old=performance.now()-10000;
-  G.buildings.push({x:cx,y:cy,type:'house',built:old});
-  G.buildings.push({x:cx-1,y:cy,type:'warehouse',built:old});
-  G.buildings.push({x:cx+1,y:cy,type:'tower',built:old});
-  document.getElementById('start').style.display='none';
-  updHUD();updMenu();
-  G.cam.x=cx*T-c.width/2+T/2;
-  G.cam.y=cy*T-c.height/2+T/2;
-  clamp();
-};
-
-render();
-</script>
-</body>
-</html>
+  x.fillStyle=(canB&&!occ&&canA)?'
