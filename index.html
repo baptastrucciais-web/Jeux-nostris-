@@ -10,7 +10,7 @@
   .hud{position:fixed;top:15px;display:flex;gap:12px;background:rgba(20,30,50,.92);padding:8px 16px;border-radius:15px;border:3px solid #4a6fa5;box-shadow:0 4px 0 rgba(0,0,0,.35);z-index:10}
   #left{left:15px}#right{right:15px}
   .res{display:flex;align-items:center;gap:6px;color:#fff;font-weight:700;font-size:15px;text-shadow:2px 2px 0 rgba(0,0,0,.5)}
-  .res small{font-size:10px;opacity:.6;font-weight:400}
+  .res small{font-size:10px;opacity:.7;font-weight:400}
   .ico{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid rgba(255,255,255,.3)}
   #menu{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:10;flex-wrap:wrap;justify-content:center;max-width:100vw;padding:0 10px}
   .btn{background:linear-gradient(180deg,#6aa0d9,#3d6ba3);border:3px solid #2a4a75;border-radius:12px;padding:8px 10px;cursor:pointer;color:#fff;font-weight:700;font-size:11px;text-align:center;min-width:88px;box-shadow:0 4px 0 #1f3555;transition:transform .1s}
@@ -71,7 +71,6 @@ const c=document.getElementById('c'),x=c.getContext('2d');
 function resize(){c.width=innerWidth;c.height=innerHeight}
 addEventListener('resize',resize);resize();
 
-// ============ CONFIG ============
 const B={
   house:{n:'Maison',w:25,s:15},
   warehouse:{n:'Entrepôt',w:20,s:0},
@@ -81,7 +80,6 @@ const B={
   tower:{n:'Tour',w:15,s:10}
 };
 
-// Effets de chaque bâtiment
 const EFF={
   house:{pop:10},
   warehouse:{storage:50},
@@ -91,25 +89,22 @@ const EFF={
   tower:{defense:1}
 };
 
-// Valeurs de base
 const BASE={popCap:500,foodStore:200,woodStore:150,stoneStore:100,foodBase:0};
 
 const G={started:false,chief:'',year:120,r:{pop:500,food:180,wood:90,stone:45,mood:65},buildings:[],terrain:[],mode:null,cam:{x:0,y:0,z:1},timer:0,hover:null};
 
 const T=60,W=40,H=30;
 
-// ============ TERRAIN ============
 function genTerrain(){
   for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){
     const n=Math.random();let t='snow';
-    if(n>.93)t='mountain';else if(n>.83)t='tree';else if(n>.76)t='rock';
+    if(n>.92)t='mountain';else if(n>.78)t='tree';else if(n>.70)t='rock';
     G.terrain.push({x:xx,y,t,v:Math.random()});
   }
 }
 const tAt=(xx,y)=>G.terrain.find(t=>t.x===xx&&t.y===y);
-const bAt=(xx,y)=>G.buildings.find(b=>b.x===xx&&b.y===yy);
+const bAt=(xx,y)=>G.buildings.find(b=>b.x===xx&&b.y===y);
 
-// ============ TOTAUX BÂTIMENTS ============
 function getTotals(){
   const t={pop:0,storage:0,mood:0,wood:0,food:0,defense:0};
   for(const b of G.buildings){
@@ -119,7 +114,6 @@ function getTotals(){
   return t;
 }
 
-// ============ LOG ============
 let logTimer=null;
 function addLog(msg){
   const el=document.getElementById('log');
@@ -129,7 +123,6 @@ function addLog(msg){
   logTimer=setTimeout(()=>{el.style.opacity=0},4000);
 }
 
-// ============ HUD ============
 function updHUD(){
   const t=getTotals();
   document.getElementById('pop').textContent=G.r.pop;
@@ -141,7 +134,6 @@ function updHUD(){
   document.getElementById('year').textContent=G.year;
 }
 
-// ============ MENU ============
 function updMenu(){
   const m=document.getElementById('menu');m.innerHTML='';
   for(const k in B){
@@ -161,7 +153,6 @@ function updMenu(){
   }
 }
 
-// ============ PLACEMENT ============
 function place(tx,ty){
   if(tx<0||ty<0||tx>=W||ty>=H)return;
   const t=tAt(tx,ty);if(t&&t.t!=='snow')return;
@@ -174,7 +165,6 @@ function place(tx,ty){
   updHUD();G.mode=null;updMenu();
 }
 
-// ============ CLIC BÂTIMENT ============
 function handleBuildingClick(tx,ty){
   const b=bAt(tx,ty);
   if(!b)return;
@@ -200,8 +190,8 @@ function showBuildingPanel(b){
   p.style.display='flex';
 }
 window.closePanel=()=>{document.getElementById('buildingPanel').style.display='none'};
-window.demolish=(x,y)=>{
-  const i=G.buildings.findIndex(b=>b.x===x&&b.y===y);
+window.demolish=(bx,by)=>{
+  const i=G.buildings.findIndex(b=>b.x===bx&&b.y===by);
   if(i<0)return;
   const b=G.buildings[i],d=B[b.type];
   G.r.wood+=Math.floor(d.w*.5);
@@ -211,7 +201,6 @@ window.demolish=(x,y)=>{
   addLog('🏚️ Bâtiment démoli');
 };
 
-// ============ ÉVÉNEMENTS ============
 const EVENTS=[
   {t:'🐺 Chasse au loup',d:'Un loup nostrisien à un œil rôde près du village. Sa viande vaut cher.',
    c:[{l:'Lancer une chasse',r:()=>{G.r.food+=40;G.r.mood=Math.min(100,G.r.mood+3);addLog('🍖 Chasse réussie ! +40 nourriture')}},
@@ -225,7 +214,7 @@ const EVENTS=[
   {t:'🍻 Fête du village',d:'Les Nostris veulent festoyer. Il faut de la nourriture pour tous.',
    c:[{l:'Organiser la fête (-30 nourriture)',r:()=>{if(G.r.food>=30){G.r.food-=30;G.r.mood=Math.min(100,G.r.mood+15);addLog('🍻 Fête mémorable ! +15 humeur')}else{G.r.mood=Math.max(0,G.r.mood-5);addLog('❌ Pas assez de nourriture')}}},
       {l:'Refuser',r:()=>{G.r.mood=Math.max(0,G.r.mood-3);addLog('😐 Le chef est sévère. -3 humeur')}}]},
-  {t:'🚶 Visiteurs étrangers',d:'Des étrangers arrivent, affamés. Ils demandent l\'hospitalité nostrisienne.',
+  {t:'🚶 Visiteurs étrangers',d:"Des étrangers arrivent, affamés. Ils demandent l'hospitalité nostrisienne.",
    c:[{l:'Les accueillir (-20 nourriture)',r:()=>{if(G.r.food>=20){G.r.food-=20;G.r.mood=Math.min(100,G.r.mood+5);G.r.pop+=3;addLog('🤝 Les visiteurs rejoignent le village. +3 pop')}else{addLog('❌ Pas assez de nourriture')}}},
       {l:'Les chasser',r:()=>{G.r.mood=Math.max(0,G.r.mood-5);addLog('🚫 Les étrangers repartent furieux. -5 humeur')}}]},
   {t:'🤒 Maladie',d:'Une fièvre se répand dans les habitations. Les chamans peuvent aider.',
@@ -251,7 +240,6 @@ window.pickChoice=(i)=>{
   updHUD();
 };
 
-// ============ ANNÉE ============
 function yearTick(){
   G.year++;
   const t=getTotals();
@@ -259,20 +247,15 @@ function yearTick(){
   const maxWood=BASE.woodStore+t.storage;
   const maxStone=BASE.stoneStore+t.storage;
 
-  // Consommation & production nourriture
   const consumption=Math.floor(G.r.pop/25);
   const prodFood=BASE.foodBase+t.food;
   G.r.food=Math.max(0,Math.min(maxFood,G.r.food+prodFood-consumption));
-
-  // Production bois
   G.r.wood=Math.min(maxWood,G.r.wood+t.wood);
 
-  // Humeur
   if(G.r.food>0){G.r.mood=Math.min(100,G.r.mood+t.mood)}
   else{G.r.mood=Math.max(0,G.r.mood-10)}
   if(G.r.food===0&&prodFood<consumption){G.r.mood=Math.max(0,G.r.mood-5)}
 
-  // Population
   const cap=BASE.popCap+t.pop;
   if(G.r.food>consumption*1.5&&G.r.mood>40&&G.r.pop<cap){
     const g=Math.max(1,Math.floor(G.r.pop*.03));
@@ -286,7 +269,6 @@ function yearTick(){
   updHUD();
 }
 
-// ============ DESSIN (inchangé) ============
 function drawTree(sx,sy,v){const s=.8+v*.4;x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(sx,sy+12,18*s,6*s,0,0,7);x.fill();x.fillStyle='#5a3a1a';x.fillRect(sx-3,sy-5,6,20);for(let i=0;i<3;i++){const yo=-25-i*12,w=22*s-i*4;x.fillStyle=['#2a5a3a','#306a4a','#3a7a5a'][i];x.beginPath();x.moveTo(sx,sy+yo-18*s);x.lineTo(sx-w,sy+yo+5);x.lineTo(sx+w,sy+yo+5);x.closePath();x.fill();x.strokeStyle='#1a3a2a';x.lineWidth=2;x.stroke();}x.fillStyle='#fff';x.beginPath();x.moveTo(sx,sy-25-18*s);x.lineTo(sx-8,sy-20);x.lineTo(sx+8,sy-20);x.closePath();x.fill();}
 function drawRock(sx,sy,v){const s=.8+v*.4;x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(sx,sy+10,16*s,5*s,0,0,7);x.fill();x.fillStyle='#8a8a9a';x.strokeStyle='#4a4a5a';x.lineWidth=2;x.beginPath();x.moveTo(sx-16*s,sy+5);x.lineTo(sx-12*s,sy-8*s);x.lineTo(sx-4*s,sy-12*s);x.lineTo(sx+6*s,sy-10*s);x.lineTo(sx+14*s,sy-2*s);x.lineTo(sx+12*s,sy+6);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(sx-12*s,sy-8*s);x.lineTo(sx-4*s,sy-12*s);x.lineTo(sx+6*s,sy-10*s);x.lineTo(sx+2*s,sy-6*s);x.closePath();x.fill();}
 function drawMountain(sx,sy){x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(sx,sy+18,28,8,0,0,7);x.fill();x.fillStyle='#5a6a7a';x.strokeStyle='#2a3a4a';x.lineWidth=3;x.beginPath();x.moveTo(sx-28,sy+14);x.lineTo(sx,sy-30);x.lineTo(sx+28,sy+14);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(sx,sy-30);x.lineTo(sx-12,sy-6);x.lineTo(sx-4,sy-10);x.lineTo(sx+2,sy-4);x.lineTo(sx+10,sy-12);x.closePath();x.fill();}
@@ -320,4 +302,85 @@ function drawPreview(t){
   const sx=t.x*T+T/2,sy=t.y*T+T/2;
   const ter=tAt(t.x,t.y),canB=!ter||ter.t==='snow',occ=bAt(t.x,t.y);
   const d=B[G.mode],canA=G.r.wood>=d.w&&G.r.stone>=d.s;
-  x.fillStyle=(canB&&!occ&&canA)?'
+  x.fillStyle=(canB&&!occ&&canA)?'rgba(0,255,100,.35)':'rgba(255,50,50,.4)';
+  x.fillRect(t.x*T,t.y*T,T,T);
+  x.save();x.globalAlpha=.6;x.translate(sx,sy);draws[G.mode]();x.restore();
+}
+
+const pointers=new Map();let panStart=null,pinchStart=null;
+function s2w(sx,sy){return{x:sx/G.cam.z+G.cam.x,y:sy/G.cam.z+G.cam.y}}
+function s2t(sx,sy){const w=s2w(sx,sy);return{x:Math.floor(w.x/T),y:Math.floor(w.y/T)}}
+function clamp(){const vw=c.width/G.cam.z,vh=c.height/G.cam.z;G.cam.x=Math.max(-100,Math.min(W*T-vw+100,G.cam.x));G.cam.y=Math.max(-100,Math.min(H*T-vh+100,G.cam.y))}
+
+c.addEventListener('pointerdown',e=>{
+  c.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(G.mode){const t=s2t(e.clientX,e.clientY);place(t.x,t.y);return}
+  if(pointers.size===1){panStart={x:e.clientX,y:e.clientY,camX:G.cam.x,camY:G.cam.y,moved:false}}
+  else if(pointers.size===2){const p=[...pointers.values()];pinchStart={d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),z:G.cam.z};panStart=null}
+});
+c.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId))return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2&&pinchStart){
+    const p=[...pointers.values()];const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    G.cam.z=Math.max(.4,Math.min(2.5,pinchStart.z*d/pinchStart.d));clamp();
+  }else if(panStart){
+    const dx=e.clientX-panStart.x,dy=e.clientY-panStart.y;
+    if(Math.abs(dx)>3||Math.abs(dy)>3)panStart.moved=true;
+    if(panStart.moved){G.cam.x=panStart.camX-dx/G.cam.z;G.cam.y=panStart.camY-dy/G.cam.z;clamp()}
+  }
+  G.hover=s2t(e.clientX,e.clientY);
+});
+c.addEventListener('pointerup',e=>{
+  pointers.delete(e.pointerId);
+  if(panStart&&!panStart.moved){const t=s2t(e.clientX,e.clientY);handleBuildingClick(t.x,t.y)}
+  panStart=null;pinchStart=null;
+});
+c.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);panStart=null;pinchStart=null});
+c.addEventListener('wheel',e=>{e.preventDefault();G.cam.z=Math.max(.4,Math.min(2.5,G.cam.z*(e.deltaY<0?1.1:.9)));clamp()},{passive:false});
+c.addEventListener('contextmenu',e=>{e.preventDefault();if(G.mode){G.mode=null;updMenu()}});
+
+let last=performance.now();
+function render(now=performance.now()){
+  const dt=now-last;last=now;
+  const g=x.createLinearGradient(0,0,0,c.height);
+  g.addColorStop(0,'#a8c8e0');g.addColorStop(1,'#d8e8f0');
+  x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+  if(!G.started){requestAnimationFrame(render);return}
+  G.timer+=dt;
+  if(G.timer>=30000){G.timer=0;yearTick()}
+  x.save();x.scale(G.cam.z,G.cam.z);x.translate(-G.cam.x,-G.cam.y);
+  for(const t of G.terrain){
+    const sx=t.x*T+T/2,sy=t.y*T+T/2;
+    if(t.t==='tree')drawTree(sx,sy,t.v);
+    else if(t.t==='rock')drawRock(sx,sy,t.v);
+    else if(t.t==='mountain')drawMountain(sx,sy);
+  }
+  if(G.mode)drawGrid();
+  const sorted=[...G.buildings].sort((a,b)=>a.y-b.y);
+  for(const b of sorted)drawBuilding(b,b.x*T+T/2,b.y*T+T/2);
+  if(G.mode&&G.hover)drawPreview(G.hover);
+  x.restore();
+  requestAnimationFrame(render);
+}
+
+document.getElementById('go').onclick=()=>{
+  G.chief=document.getElementById('name').value.trim()||'Chef sans nom';
+  G.started=true;genTerrain();
+  const cx=Math.floor(W/2),cy=Math.floor(H/2);
+  for(let y=cy-3;y<=cy+3;y++)for(let xx=cx-3;xx<=cx+3;xx++){const t=tAt(xx,y);if(t)t.t='snow'}
+  const old=performance.now()-10000;
+  G.buildings.push({x:cx,y:cy,type:'house',built:old});
+  G.buildings.push({x:cx-1,y:cy,type:'warehouse',built:old});
+  G.buildings.push({x:cx+1,y:cy,type:'tower',built:old});
+  document.getElementById('start').style.display='none';
+  updHUD();updMenu();
+  G.cam.x=cx*T-c.width/2+T/2;G.cam.y=cy*T-c.height/2+T/2;clamp();
+  addLog(`Bienvenue, ${G.chief} !`);
+};
+
+render();
+</script>
+</body>
+</html>
