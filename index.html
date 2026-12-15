@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>Les Nostris 0.4.1</title>
+<title>Les Nostris 0.4.2</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%;overflow:hidden;font-family:Segoe UI,sans-serif;background:#1a2333;user-select:none}
@@ -59,7 +59,7 @@
 </div>
 <div class="hud" id="right">
   <div class="res"><div class="ico" style="background:#e6a800">😊</div><span id="mood">65</span></div>
-  <div class="res"><div class="ico" style="background:#4a6fa5">📅</div><span id="year">120</span></div>
+  <div class="res"><div class="ico" style="background:#4a6fa5">📅</div><span id="year">120</span><small id="speedInd"></small></div>
 </div>
 <div id="menu"></div>
 <div id="log"></div>
@@ -74,7 +74,7 @@
     <p>Clan des Neiges — Année 120</p>
     <input id="name" placeholder="Nom du chef de la meute" maxlength="20"><br>
     <button id="go">FONDER LE VILLAGE</button>
-    <div class="ver">v0.4.1 admin</div>
+    <div class="ver">v0.4.2 villageois + vitesse</div>
   </div>
 </div>
 
@@ -108,7 +108,13 @@ const EFF={
 
 const BASE={popCap:500,foodStore:200,woodStore:150,stoneStore:100,foodBase:0};
 
-const G={started:false,chief:'',year:120,r:{pop:500,food:180,wood:90,stone:45,mood:65},buildings:[],terrain:[],mode:null,cam:{x:0,y:0,z:1},timer:0,hover:null,admin:{unlocked:false,unlimited:false}};
+const G={
+  started:false,chief:'',year:120,
+  r:{pop:500,food:180,wood:90,stone:45,mood:65},
+  buildings:[],terrain:[],villagers:[],mode:null,
+  cam:{x:0,y:0,z:1},timer:0,hover:null,
+  admin:{unlocked:false,unlimited:false,speed:1}
+};
 
 const T=60,W=40,H=30;
 
@@ -148,6 +154,7 @@ function updHUD(){
   document.getElementById('stone').textContent=G.admin.unlimited?'∞':G.r.stone;
   document.getElementById('mood').textContent=G.r.mood;
   document.getElementById('year').textContent=G.year;
+  document.getElementById('speedInd').textContent=G.admin.speed>1?(' ×'+G.admin.speed):'';
 }
 
 function updMenu(){
@@ -213,6 +220,7 @@ window.demolish=(bx,by)=>{
   addLog('🏚️ Bâtiment démoli');
 };
 
+// ============ ADMIN ============
 function openAdmin(){
   if(!G.admin.unlocked)renderAdminLock();
   else renderAdminPanel();
@@ -254,6 +262,10 @@ function renderAdminPanel(){
         ${G.admin.unlimited?'✅ Ressources illimitées':'Ressources illimitées'}
       </button>
     </div>
+    <p style="margin-top:10px">Vitesse du temps :</p>
+    <div style="margin-bottom:12px">
+      ${[1,2,5,10].map(s=>`<button class="${G.admin.speed===s?'ok':''}" onclick="setSpeed(${s})">×${s}</button>`).join('')}
+    </div>
     <p style="margin-top:10px">Changer l'année :</p>
     <input id="adminYear" type="number" min="0" max="9999" placeholder="Nouvelle année">
     <button onclick="setYear()">Changer l'année</button>
@@ -272,6 +284,13 @@ window.toggleUnlimited=()=>{
   updHUD();renderAdminPanel();
 };
 
+window.setSpeed=(s)=>{
+  G.admin.speed=s;
+  updHUD();
+  renderAdminPanel();
+  addLog(`⏩ Vitesse du temps : ×${s}`);
+};
+
 window.setYear=()=>{
   const v=parseInt(document.getElementById('adminYear').value);
   if(isNaN(v)||v<0||v>9999){addLog('❌ Année invalide');return}
@@ -284,6 +303,177 @@ document.getElementById('adminModal').addEventListener('click',e=>{
   if(e.target.id==='adminModal')window.closeAdmin();
 });
 
+// ============ VILLAGEOIS ============
+function pickTarget(v){
+  for(let tries=0;tries<12;tries++){
+    const cx=Math.floor(v.x/T)+Math.floor((Math.random()-0.5)*12);
+    const cy=Math.floor(v.y/T)+Math.floor((Math.random()-0.5)*12);
+    if(cx<0||cy<0||cx>=W||cy>=H)continue;
+    const t=tAt(cx,cy);
+    if((!t||t.t==='snow')&&!bAt(cx,cy)){
+      v.tx=cx*T+T/2+(Math.random()-0.5)*20;
+      v.ty=cy*T+T/2+(Math.random()-0.5)*20;
+      return;
+    }
+  }
+  if(G.buildings.length>0){
+    const b=G.buildings[Math.floor(Math.random()*G.buildings.length)];
+    v.tx=b.x*T+T/2+(Math.random()-0.5)*40;
+    v.ty=b.y*T+T/2+40;
+  }
+}
+
+function spawnVillager(isChief,x0,y0){
+  const center=G.buildings.length>0?G.buildings[0]:{x:W/2,y:H/2};
+  const jitterX=isChief?10:200;
+  const bx=x0!==undefined?x0:center.x*T+T/2;
+  const by=y0!==undefined?y0:center.y*T+T/2;
+  const v={
+    x:bx+(Math.random()-0.5)*jitterX,
+    y:by+(Math.random()-0.5)*jitterX,
+    tx:0,ty:0,
+    speed:isChief?28:20+Math.random()*15,
+    phase:Math.random()*Math.PI*2,
+    coat:isChief?'#6a4a2a':['#8a6b4a','#7a5a3a','#6a4a2a','#9a7a5a','#5a4a3a'][Math.floor(Math.random()*5)],
+    hair:['#3a2a1a','#5a3a1a','#2a1a0a','#7a5a3a'][Math.floor(Math.random()*4)],
+    isChief:!!isChief,
+    facing:1,
+    waiting:Math.random()*2,
+    moving:false
+  };
+  v.tx=v.x;v.ty=v.y;
+  pickTarget(v);
+  G.villagers.push(v);
+  return v;
+}
+
+function syncVillagers(){
+  const target=Math.min(25,Math.max(3,Math.floor(G.r.pop/30)));
+  while(G.villagers.length<target){spawnVillager(false)}
+  while(G.villagers.length>target){
+    let removed=false;
+    for(let i=G.villagers.length-1;i>=0;i--){
+      if(!G.villagers[i].isChief){G.villagers.splice(i,1);removed=true;break}
+    }
+    if(!removed)break;
+  }
+}
+
+function updateVillagers(dt){
+  const secs=Math.min(dt/1000,0.1);
+  for(const v of G.villagers){
+    if(v.waiting>0){
+      v.waiting-=secs;
+      v.moving=false;
+      continue;
+    }
+    const dx=v.tx-v.x,dy=v.ty-v.y;
+    const dist=Math.hypot(dx,dy);
+    if(dist<4){
+      v.waiting=1+Math.random()*3;
+      pickTarget(v);
+      v.moving=false;
+    }else{
+      const step=v.speed*secs;
+      v.x+=(dx/dist)*step;
+      v.y+=(dy/dist)*step;
+      if(Math.abs(dx)>1)v.facing=dx>0?1:-1;
+      v.phase+=secs*8;
+      v.moving=true;
+    }
+  }
+}
+
+function drawVillager(v){
+  const sx=v.x,sy=v.y;
+  x.fillStyle='rgba(0,0,0,0.28)';
+  x.beginPath();
+  x.ellipse(sx,sy+4,7,3,0,0,Math.PI*2);
+  x.fill();
+  
+  const bob=v.moving?Math.abs(Math.sin(v.phase))*1.5:0;
+  const legShift=v.moving?Math.sin(v.phase)*1.5:0;
+  
+  x.save();
+  x.translate(sx,sy-bob);
+  x.scale(v.facing,1);
+  
+  // Cape du chef (derrière)
+  if(v.isChief){
+    x.fillStyle='#8a8a9a';
+    x.strokeStyle='#4a4a5a';
+    x.lineWidth=1.5;
+    x.beginPath();
+    x.moveTo(-8,-13);
+    x.lineTo(8,-13);
+    x.lineTo(11,-1);
+    x.lineTo(6,2);
+    x.lineTo(0,-1);
+    x.lineTo(-6,2);
+    x.lineTo(-11,-1);
+    x.closePath();
+    x.fill();
+    x.stroke();
+  }
+  
+  // Jambes
+  x.fillStyle='#3a2a1a';
+  x.fillRect(-4+legShift*0.4,-3,3,6);
+  x.fillRect(1-legShift*0.4,-3,3,6);
+  x.fillStyle='#1a1a1a';
+  x.fillRect(-4+legShift*0.4,2,4,2);
+  x.fillRect(1-legShift*0.4,2,4,2);
+  
+  // Corps (manteau)
+  x.fillStyle=v.coat;
+  x.strokeStyle='#3a2a1a';
+  x.lineWidth=1.5;
+  x.beginPath();
+  x.moveTo(-6,-13);
+  x.lineTo(6,-13);
+  x.lineTo(7,-3);
+  x.lineTo(-7,-3);
+  x.closePath();
+  x.fill();
+  x.stroke();
+  
+  // Ceinture
+  x.fillStyle='#2a1a0a';
+  x.fillRect(-6,-7,12,1.5);
+  
+  // Tête (peau pâle)
+  x.fillStyle='#e8e0d5';
+  x.strokeStyle='#4a3a2a';
+  x.lineWidth=1.5;
+  x.beginPath();
+  x.arc(0,-18,5.5,0,Math.PI*2);
+  x.fill();
+  x.stroke();
+  
+  // Yeux noirs
+  x.fillStyle='#000';
+  x.beginPath();
+  x.arc(-2,-18,1,0,Math.PI*2);
+  x.arc(2,-18,1,0,Math.PI*2);
+  x.fill();
+  
+  // Cheveux
+  x.fillStyle=v.hair;
+  x.beginPath();
+  x.arc(0,-19,5.7,Math.PI,0);
+  x.closePath();
+  x.fill();
+  
+  // Barbe
+  x.fillStyle=v.hair;
+  x.beginPath();
+  x.ellipse(0,-14,3.5,2.5,0,0,Math.PI);
+  x.fill();
+  
+  x.restore();
+}
+
+// ============ ÉVÉNEMENTS ============
 const EVENTS=[
   {t:'🐺 Chasse au loup',d:`Un loup nostrisien à un œil rôde près du village. Sa viande vaut cher.`,
    c:[{l:'Lancer une chasse',r:()=>{G.r.food+=40;G.r.mood=Math.min(100,G.r.mood+3);addLog('🍖 Chasse réussie ! +40 nourriture')}},
@@ -349,11 +539,13 @@ function yearTick(){
     G.r.pop=Math.max(100,G.r.pop-Math.floor(G.r.pop*.02));
   }
 
+  syncVillagers();
   addLog(`📅 Année ${G.year}`);
   if(Math.random()<.4)triggerEvent();
   updHUD();
 }
 
+// ============ DESSIN ============
 function drawTree(sx,sy,v){const s=.8+v*.4;x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(sx,sy+12,18*s,6*s,0,0,7);x.fill();x.fillStyle='#5a3a1a';x.fillRect(sx-3,sy-5,6,20);for(let i=0;i<3;i++){const yo=-25-i*12,w=22*s-i*4;x.fillStyle=['#2a5a3a','#306a4a','#3a7a5a'][i];x.beginPath();x.moveTo(sx,sy+yo-18*s);x.lineTo(sx-w,sy+yo+5);x.lineTo(sx+w,sy+yo+5);x.closePath();x.fill();x.strokeStyle='#1a3a2a';x.lineWidth=2;x.stroke();}x.fillStyle='#fff';x.beginPath();x.moveTo(sx,sy-25-18*s);x.lineTo(sx-8,sy-20);x.lineTo(sx+8,sy-20);x.closePath();x.fill();}
 function drawRock(sx,sy,v){const s=.8+v*.4;x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(sx,sy+10,16*s,5*s,0,0,7);x.fill();x.fillStyle='#8a8a9a';x.strokeStyle='#4a4a5a';x.lineWidth=2;x.beginPath();x.moveTo(sx-16*s,sy+5);x.lineTo(sx-12*s,sy-8*s);x.lineTo(sx-4*s,sy-12*s);x.lineTo(sx+6*s,sy-10*s);x.lineTo(sx+14*s,sy-2*s);x.lineTo(sx+12*s,sy+6);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(sx-12*s,sy-8*s);x.lineTo(sx-4*s,sy-12*s);x.lineTo(sx+6*s,sy-10*s);x.lineTo(sx+2*s,sy-6*s);x.closePath();x.fill();}
 function drawMountain(sx,sy){x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(sx,sy+18,28,8,0,0,7);x.fill();x.fillStyle='#5a6a7a';x.strokeStyle='#2a3a4a';x.lineWidth=3;x.beginPath();x.moveTo(sx-28,sy+14);x.lineTo(sx,sy-30);x.lineTo(sx+28,sy+14);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(sx,sy-30);x.lineTo(sx-12,sy-6);x.lineTo(sx-4,sy-10);x.lineTo(sx+2,sy-4);x.lineTo(sx+10,sy-12);x.closePath();x.fill();}
@@ -392,6 +584,7 @@ function drawPreview(t){
   x.save();x.globalAlpha=.6;x.translate(sx,sy);draws[G.mode]();x.restore();
 }
 
+// ============ INPUT ============
 const pointers=new Map();let panStart=null,pinchStart=null;
 function s2w(sx,sy){return{x:sx/G.cam.z+G.cam.x,y:sy/G.cam.z+G.cam.y}}
 function s2t(sx,sy){const w=s2w(sx,sy);return{x:Math.floor(w.x/T),y:Math.floor(w.y/T)}}
@@ -426,6 +619,7 @@ c.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);panStart=nul
 c.addEventListener('wheel',e=>{e.preventDefault();G.cam.z=Math.max(.4,Math.min(2.5,G.cam.z*(e.deltaY<0?1.1:.9)));clamp()},{passive:false});
 c.addEventListener('contextmenu',e=>{e.preventDefault();if(G.mode){G.mode=null;updMenu()}});
 
+// ============ RENDER ============
 let last=performance.now();
 function render(now=performance.now()){
   const dt=now-last;last=now;
@@ -433,8 +627,13 @@ function render(now=performance.now()){
   g.addColorStop(0,'#a8c8e0');g.addColorStop(1,'#d8e8f0');
   x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
   if(!G.started){requestAnimationFrame(render);return}
-  G.timer+=dt;
+
+  // Vitesse ×N
+  G.timer+=dt*G.admin.speed;
   if(G.timer>=30000){G.timer=0;yearTick()}
+
+  updateVillagers(dt);
+
   x.save();x.scale(G.cam.z,G.cam.z);x.translate(-G.cam.x,-G.cam.y);
   for(const t of G.terrain){
     const sx=t.x*T+T/2,sy=t.y*T+T/2;
@@ -443,8 +642,17 @@ function render(now=performance.now()){
     else if(t.t==='mountain')drawMountain(sx,sy);
   }
   if(G.mode)drawGrid();
-  const sorted=[...G.buildings].sort((a,b)=>a.y-b.y);
-  for(const b of sorted)drawBuilding(b,b.x*T+T/2,b.y*T+T/2);
+
+  // Y-sort : bâtiments + villageois
+  const entities=[];
+  for(const b of G.buildings)entities.push({y:b.y*T+T/2,kind:'b',ref:b});
+  for(const v of G.villagers)entities.push({y:v.y,kind:'v',ref:v});
+  entities.sort((a,b)=>a.y-b.y);
+  for(const e of entities){
+    if(e.kind==='b')drawBuilding(e.ref,e.ref.x*T+T/2,e.ref.y*T+T/2);
+    else drawVillager(e.ref);
+  }
+
   if(G.mode&&G.hover)drawPreview(G.hover);
   x.restore();
   requestAnimationFrame(render);
@@ -459,10 +667,15 @@ document.getElementById('go').onclick=()=>{
   G.buildings.push({x:cx,y:cy,type:'house',built:old});
   G.buildings.push({x:cx-1,y:cy,type:'warehouse',built:old});
   G.buildings.push({x:cx+1,y:cy,type:'tower',built:old});
+
+  // Chef + villageois
+  spawnVillager(true,cx*T+T/2,cy*T+T/2+45);
+  syncVillagers();
+
   document.getElementById('start').style.display='none';
   updHUD();updMenu();
   G.cam.x=cx*T-c.width/2+T/2;G.cam.y=cy*T-c.height/2+T/2;clamp();
-  addLog(`Bienvenue, ${G.chief} ! (v0.4.1 admin)`);
+  addLog(`Bienvenue, ${G.chief} ! (v0.4.2)`);
 };
 
 render();
