@@ -2,18 +2,18 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>Les Nostris 0.5</title>
+<title>Les Nostris 0.5.1</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  html,body{height:100%;overflow:hidden;font-family:Segoe UI,sans-serif;background:#1a2333;user-select:none}
-  canvas{display:block;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+  html,body{height:100%;overflow:hidden;font-family:Segoe UI,sans-serif;background:#1a2333;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  canvas{display:block;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}canvas:active{cursor:grabbing}
   .hud{position:fixed;top:15px;display:flex;gap:12px;background:rgba(20,30,50,.92);padding:8px 16px;border-radius:15px;border:3px solid #4a6fa5;box-shadow:0 4px 0 rgba(0,0,0,.35);z-index:10}
   #left{left:15px}#right{right:15px}
   .res{display:flex;align-items:center;gap:6px;color:#fff;font-weight:700;font-size:15px;text-shadow:2px 2px 0 rgba(0,0,0,.5)}
   .res small{font-size:10px;opacity:.7;font-weight:400}
   .ico{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid rgba(255,255,255,.3)}
   #menu{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:10;flex-wrap:wrap;justify-content:center;max-width:100vw;padding:0 10px}
-  .btn{background:linear-gradient(180deg,#6aa0d9,#3d6ba3);border:3px solid #2a4a75;border-radius:12px;padding:8px 10px;cursor:pointer;color:#fff;font-weight:700;font-size:11px;text-align:center;min-width:88px;box-shadow:0 4px 0 #1f3555;transition:transform .1s}
+  .btn{background:linear-gradient(180deg,#6aa0d9,#3d6ba3);border:3px solid #2a4a75;border-radius:12px;padding:8px 10px;cursor:pointer;color:#fff;font-weight:700;font-size:11px;text-align:center;min-width:88px;box-shadow:0 4px 0 #1f3555;transition:transform .1s;-webkit-tap-highlight-color:transparent}
   .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #1f3555}
   .btn.active{background:linear-gradient(180deg,#ffcc44,#e6a800);border-color:#b37d00;color:#2a3d5c;box-shadow:0 4px 0 #8a5f00}
   .btn.cancel{background:linear-gradient(180deg,#d94a4a,#a33d3d);border-color:#752a2a}
@@ -48,8 +48,7 @@
   #adminModal p{font-size:14px;margin-bottom:12px;opacity:.9}
   #adminModal .ok{background:linear-gradient(180deg,#ffcc44,#e6a800)!important;color:#2a3d5c!important;border-color:#b37d00!important;box-shadow:0 3px 0 #8a5f00!important}
   #adminModal .err{color:#ff6b6b;font-size:13px;margin-bottom:10px;display:none}
-  #wolfAlert{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:rgba(180,30,30,.95);color:#fff;padding:8px 20px;border-radius:20px;font-weight:700;font-size:14px;display:none;z-index:15;border:3px solid #ff6b6b;animation:pulse 1.2s infinite}
-  @keyframes pulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.05)}}
+  #wolfAlert{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:rgba(180,30,30,.95);color:#fff;padding:8px 20px;border-radius:20px;font-weight:700;font-size:14px;display:none;z-index:15;border:3px solid #ff6b6b;pointer-events:none}
 </style>
 </head>
 <body>
@@ -65,7 +64,7 @@
   <div class="res"><div class="ico" style="background:#e6a800">😊</div><span id="mood">65</span></div>
   <div class="res"><div class="ico" style="background:#4a6fa5">📅</div><span id="year">120</span><small id="speedInd"></small></div>
 </div>
-<div id="wolfAlert">🐺 Un loup rôde ! Cliquez dessus</div>
+<div id="wolfAlert">🐺 Un loup rôde ! Tapez dessus</div>
 <div id="menu"></div>
 <div id="log"></div>
 <div id="adminBtn">⚙️</div>
@@ -80,7 +79,7 @@
     <input id="name" placeholder="Nom du chef de la meute" maxlength="20"><br>
     <button id="go">FONDER LE VILLAGE</button>
     <button id="continueBtn" style="display:none" onclick="continueGame()">▶ Continuer</button>
-    <div class="ver">v0.5.0 chasse + améliorations + sauvegarde</div>
+    <div class="ver">v0.5.1 taps corrigés</div>
   </div>
 </div>
 
@@ -112,15 +111,15 @@ const G={
   cam:{x:0,y:0,z:1},timer:0,hover:null,
   admin:{unlocked:false,unlimited:false,speed:1},
   seed:0,lastSave:0,
-  wolf:{alive:false,x:0,y:0,tx:0,ty:0,facing:1,phase:0,hunted:false,spawnYear:0}
+  wolf:{alive:false,x:0,y:0,tx:0,ty:0,facing:1,phase:0,hunted:false,spawnYear:0},
+  taps:[]
 };
 
 const T=60,W=40,H=30;
+const TAP_THRESHOLD=14;
+const TAP_TIME_MAX=800;
 
-function makeRng(seed){
-  let s=seed%233280;
-  return()=>{s=(s*9301+49297)%233280;return s/233280};
-}
+function makeRng(seed){let s=seed%233280;return()=>{s=(s*9301+49297)%233280;return s/233280}}
 function genTerrain(){
   G.terrain=[];
   const rng=makeRng(G.seed||Date.now());
@@ -184,14 +183,16 @@ function updMenu(){
 
 function place(tx,ty){
   if(tx<0||ty<0||tx>=W||ty>=H)return;
-  const t=tAt(tx,ty);if(t&&t.t!=='snow')return;
-  if(bAt(tx,ty))return;
+  const t=tAt(tx,ty);
+  if(t&&t.t!=='snow'){addLog('❌ Terrain non constructible');return}
+  if(bAt(tx,ty)){addLog('❌ Emplacement occupé');return}
   const d=BUILDINGS[G.mode];
+  if(!d)return;
   if(!G.admin.unlimited&&(G.r.wood<d.base.w||G.r.stone<d.base.s)){addLog('❌ Ressources insuffisantes');return}
   if(!G.admin.unlimited){G.r.wood-=d.base.w;G.r.stone-=d.base.s}
   G.buildings.push({x:tx,y:ty,type:G.mode,level:1,built:performance.now()});
   addLog(`✅ ${d.name} construit`);
-  updHUD();G.mode=null;updMenu();save();
+  updHUD();save();
 }
 
 function showBuildingPanel(b){
@@ -227,7 +228,7 @@ function showBuildingPanel(b){
     ${upg}
     <br>
     <button onclick="closePanel()">Fermer</button>
-    <button class="danger" onclick="demolish(${b.x},${b.y})">Démolir (rend 50%)</button>
+    <button class="danger" onclick="demolish(${b.x},${b.y})">Démolir</button>
   </div>`;
   p.style.display='flex';
 }
@@ -240,8 +241,7 @@ window.upgradeBuilding=(bx,by)=>{
   const cost={w:def.base.w*(b.level+1),s:def.base.s*(b.level+1)};
   if(!G.admin.unlimited&&(G.r.wood<cost.w||G.r.stone<cost.s)){addLog('❌ Ressources insuffisantes');return}
   if(!G.admin.unlimited){G.r.wood-=cost.w;G.r.stone-=cost.s}
-  b.level++;
-  b.built=performance.now();
+  b.level++;b.built=performance.now();
   addLog(`⬆️ ${def.name} → niveau ${b.level}`);
   updHUD();showBuildingPanel(b);save();
 };
@@ -258,12 +258,10 @@ window.demolish=(bx,by)=>{
 
 // ============ ADMIN ============
 function openAdmin(){
-  if(!G.admin.unlocked)renderAdminLock();
-  else renderAdminPanel();
+  if(!G.admin.unlocked)renderAdminLock();else renderAdminPanel();
   document.getElementById('adminModal').style.display='flex';
 }
 window.closeAdmin=()=>{document.getElementById('adminModal').style.display='none'};
-
 function renderAdminLock(){
   document.getElementById('adminBox').innerHTML=`
     <h3>🔒 Accès administrateur</h3>
@@ -282,7 +280,6 @@ window.validateAdmin=()=>{
   if(normCode(v)===normCode(ADMIN_CODE)){G.admin.unlocked=true;renderAdminPanel()}
   else{document.getElementById('adminErr').style.display='block'}
 };
-
 function renderAdminPanel(){
   document.getElementById('adminBox').innerHTML=`
     <h3>⚙️ Panneau admin</h3>
@@ -332,7 +329,7 @@ function spawnWolf(){
   G.wolf.tx=G.wolf.x;G.wolf.ty=G.wolf.y;
   G.wolf.alive=true;G.wolf.hunted=false;G.wolf.spawnYear=G.year;
   pickWolfTarget();
-  addLog('🐺 Un loup rôde près du village ! Cliquez dessus');
+  addLog('🐺 Un loup rôde ! Tapez dessus pour chasser');
   updHUD();
 }
 function pickWolfTarget(){
@@ -347,10 +344,8 @@ function updateWolf(dt){
   if(dist<5){pickWolfTarget()}
   else{
     const sp=18;
-    G.wolf.x+=(dx/dist)*sp*secs;
-    G.wolf.y+=(dy/dist)*sp*secs;
-    G.wolf.facing=dx>0?1:-1;
-    G.wolf.phase+=secs*4;
+    G.wolf.x+=(dx/dist)*sp*secs;G.wolf.y+=(dy/dist)*sp*secs;
+    G.wolf.facing=dx>0?1:-1;G.wolf.phase+=secs*4;
   }
 }
 function startHunt(){
@@ -396,8 +391,4 @@ function spawnVillager(isChief,x0,y0){
     hair:['#3a2a1a','#5a3a1a','#2a1a0a','#7a5a3a'][Math.floor(Math.random()*4)],
     isChief:!!isChief,facing:1,waiting:Math.random()*2,moving:false,isHunter:false
   };
-  v.tx=v.x;v.ty=v.y;pickTarget(v);
-  G.villagers.push(v);
-  return v;
-}
-function syncVi
+  v.tx=v.x
