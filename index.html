@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>Les Nostris 0.4.2</title>
+<title>Les Nostris 0.5</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%;overflow:hidden;font-family:Segoe UI,sans-serif;background:#1a2333;user-select:none}
@@ -27,6 +27,7 @@
   #name:focus{border-color:#ffcc44}
   #go{padding:14px 40px;font-size:20px;font-weight:700;background:linear-gradient(180deg,#ffcc44,#e6a800);border:3px solid #b37d00;border-radius:12px;cursor:pointer;color:#2a3d5c;box-shadow:0 4px 0 #8a5f00}
   #go:active{transform:translateY(2px);box-shadow:0 2px 0 #8a5f00}
+  #continueBtn{padding:10px 30px;font-size:16px;font-weight:700;background:linear-gradient(180deg,#6aa0d9,#3d6ba3);border:3px solid #2a4a75;border-radius:12px;cursor:pointer;color:#fff;box-shadow:0 4px 0 #1f3555;margin-left:10px}
   #eventModal,#buildingPanel{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
   .modal-box,.panel-box{background:linear-gradient(180deg,#3d5a7f,#2a4463);padding:25px 30px;border-radius:20px;border:4px solid #6b9bd1;color:#fff;text-align:center;box-shadow:0 8px 0 #1a2a44;max-width:480px;width:100%}
   .modal-box h2{color:#ffcc44;font-size:22px;margin-bottom:12px}
@@ -37,6 +38,7 @@
   .panel-box h3{color:#ffcc44;font-size:22px;margin-bottom:12px}
   .effects{margin-bottom:15px;line-height:1.7;font-size:14px}
   .panel-box button.danger{background:linear-gradient(180deg,#d94a4a,#a33d3d);border-color:#752a2a}
+  .panel-box button.upgrade{background:linear-gradient(180deg,#7ad97a,#3da33d);border-color:#2a752a;box-shadow:0 3px 0 #1f551f}
   #log{position:fixed;bottom:130px;left:50%;transform:translateX(-50%);background:rgba(20,30,50,.95);color:#fff;padding:10px 20px;border-radius:10px;border:2px solid #4a6fa5;font-size:14px;opacity:0;transition:opacity .3s;z-index:10;pointer-events:none;text-align:center;max-width:90vw}
   #adminBtn{position:fixed;top:110px;right:15px;width:46px;height:46px;border-radius:50%;background:rgba(20,30,50,.88);border:3px solid #4a6fa5;color:#fff;font-size:22px;cursor:pointer;z-index:10;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent}
   #adminBtn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
@@ -46,6 +48,8 @@
   #adminModal p{font-size:14px;margin-bottom:12px;opacity:.9}
   #adminModal .ok{background:linear-gradient(180deg,#ffcc44,#e6a800)!important;color:#2a3d5c!important;border-color:#b37d00!important;box-shadow:0 3px 0 #8a5f00!important}
   #adminModal .err{color:#ff6b6b;font-size:13px;margin-bottom:10px;display:none}
+  #wolfAlert{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:rgba(180,30,30,.95);color:#fff;padding:8px 20px;border-radius:20px;font-weight:700;font-size:14px;display:none;z-index:15;border:3px solid #ff6b6b;animation:pulse 1.2s infinite}
+  @keyframes pulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.05)}}
 </style>
 </head>
 <body>
@@ -61,6 +65,7 @@
   <div class="res"><div class="ico" style="background:#e6a800">😊</div><span id="mood">65</span></div>
   <div class="res"><div class="ico" style="background:#4a6fa5">📅</div><span id="year">120</span><small id="speedInd"></small></div>
 </div>
+<div id="wolfAlert">🐺 Un loup rôde ! Cliquez dessus</div>
 <div id="menu"></div>
 <div id="log"></div>
 <div id="adminBtn">⚙️</div>
@@ -74,7 +79,8 @@
     <p>Clan des Neiges — Année 120</p>
     <input id="name" placeholder="Nom du chef de la meute" maxlength="20"><br>
     <button id="go">FONDER LE VILLAGE</button>
-    <div class="ver">v0.4.2 villageois + vitesse</div>
+    <button id="continueBtn" style="display:none" onclick="continueGame()">▶ Continuer</button>
+    <div class="ver">v0.5.0 chasse + améliorations + sauvegarde</div>
   </div>
 </div>
 
@@ -88,41 +94,40 @@ function normCode(s){
   return (s||'').replace(/[\u2018\u2019\u201A\u201B]/g,String.fromCharCode(39)).replace(/[\u201C\u201D\u201E\u201F]/g,String.fromCharCode(34));
 }
 
-const B={
-  house:{n:'Maison',w:25,s:15},
-  warehouse:{n:'Entrepôt',w:20,s:0},
-  cabin:{n:'Cabane',w:15,s:5},
-  sanctuary:{n:'Sanctuaire',w:20,s:20},
-  workshop:{n:'Atelier',w:30,s:15},
-  tower:{n:'Tour',w:15,s:10}
+const BUILDINGS={
+  house:{name:'Maison',base:{w:25,s:15},effects:[{pop:10},{pop:25},{pop:50}]},
+  warehouse:{name:'Entrepôt',base:{w:20,s:0},effects:[{storage:50},{storage:120},{storage:250}]},
+  cabin:{name:'Cabane',base:{w:15,s:5},effects:[{food:8,pop:2},{food:20,pop:5},{food:45,pop:10}]},
+  sanctuary:{name:'Sanctuaire',base:{w:20,s:20},effects:[{mood:3},{mood:8},{mood:18}]},
+  workshop:{name:'Atelier',base:{w:30,s:15},effects:[{wood:5},{wood:12},{wood:28}]},
+  tower:{name:'Tour',base:{w:15,s:10},effects:[{defense:1},{defense:3},{defense:7}]}
 };
 
-const EFF={
-  house:{pop:10},
-  warehouse:{storage:50},
-  cabin:{food:8,pop:2},
-  sanctuary:{mood:3},
-  workshop:{wood:5},
-  tower:{defense:1}
-};
-
-const BASE={popCap:500,foodStore:200,woodStore:150,stoneStore:100,foodBase:0};
+const BASE={popCap:500,foodStore:200,woodStore:150,stoneStore:100};
 
 const G={
   started:false,chief:'',year:120,
   r:{pop:500,food:180,wood:90,stone:45,mood:65},
   buildings:[],terrain:[],villagers:[],mode:null,
   cam:{x:0,y:0,z:1},timer:0,hover:null,
-  admin:{unlocked:false,unlimited:false,speed:1}
+  admin:{unlocked:false,unlimited:false,speed:1},
+  seed:0,lastSave:0,
+  wolf:{alive:false,x:0,y:0,tx:0,ty:0,facing:1,phase:0,hunted:false,spawnYear:0}
 };
 
 const T=60,W=40,H=30;
 
+function makeRng(seed){
+  let s=seed%233280;
+  return()=>{s=(s*9301+49297)%233280;return s/233280};
+}
 function genTerrain(){
+  G.terrain=[];
+  const rng=makeRng(G.seed||Date.now());
   for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){
-    const n=Math.random();let t='snow';
+    const n=rng();let t='snow';
     if(n>.92)t='mountain';else if(n>.78)t='tree';else if(n>.70)t='rock';
-    G.terrain.push({x:xx,y,t,v:Math.random()});
+    G.terrain.push({x:xx,y,t,v:rng()});
   }
 }
 const tAt=(xx,y)=>G.terrain.find(t=>t.x===xx&&t.y===y);
@@ -131,7 +136,7 @@ const bAt=(xx,y)=>G.buildings.find(b=>b.x===xx&&b.y===y);
 function getTotals(){
   const t={pop:0,storage:0,mood:0,wood:0,food:0,defense:0};
   for(const b of G.buildings){
-    const e=EFF[b.type];
+    const e=BUILDINGS[b.type].effects[b.level-1];
     for(const k in e)t[k]=(t[k]||0)+e[k];
   }
   return t;
@@ -155,15 +160,16 @@ function updHUD(){
   document.getElementById('mood').textContent=G.r.mood;
   document.getElementById('year').textContent=G.year;
   document.getElementById('speedInd').textContent=G.admin.speed>1?(' ×'+G.admin.speed):'';
+  document.getElementById('wolfAlert').style.display=(G.wolf.alive&&!G.wolf.hunted)?'block':'none';
 }
 
 function updMenu(){
   const m=document.getElementById('menu');m.innerHTML='';
-  for(const k in B){
-    const b=B[k];
+  for(const k in BUILDINGS){
+    const b=BUILDINGS[k];
     const btn=document.createElement('div');
     btn.className='btn'+(G.mode===k?' active':'');
-    btn.innerHTML=`<div>${b.n}</div><div class="cost">🪵${b.w} 🪨${b.s}</div>`;
+    btn.innerHTML=`<div>${b.name}</div><div class="cost">🪵${b.base.w} 🪨${b.base.s}</div>`;
     btn.onclick=()=>{G.mode=G.mode===k?null:k;updMenu()};
     m.appendChild(btn);
   }
@@ -180,44 +186,74 @@ function place(tx,ty){
   if(tx<0||ty<0||tx>=W||ty>=H)return;
   const t=tAt(tx,ty);if(t&&t.t!=='snow')return;
   if(bAt(tx,ty))return;
-  const d=B[G.mode];
-  if(!G.admin.unlimited&&(G.r.wood<d.w||G.r.stone<d.s)){addLog('❌ Ressources insuffisantes');return}
-  if(!G.admin.unlimited){G.r.wood-=d.w;G.r.stone-=d.s}
-  G.buildings.push({x:tx,y:ty,type:G.mode,built:performance.now()});
-  addLog(`✅ ${d.n} construit`);
-  updHUD();G.mode=null;updMenu();
-}
-
-function handleBuildingClick(tx,ty){
-  const b=bAt(tx,ty);if(!b)return;
-  showBuildingPanel(b);
+  const d=BUILDINGS[G.mode];
+  if(!G.admin.unlimited&&(G.r.wood<d.base.w||G.r.stone<d.base.s)){addLog('❌ Ressources insuffisantes');return}
+  if(!G.admin.unlimited){G.r.wood-=d.base.w;G.r.stone-=d.base.s}
+  G.buildings.push({x:tx,y:ty,type:G.mode,level:1,built:performance.now()});
+  addLog(`✅ ${d.name} construit`);
+  updHUD();G.mode=null;updMenu();save();
 }
 
 function showBuildingPanel(b){
-  const d=B[b.type],e=EFF[b.type];
-  let eff='';
-  if(e.pop)eff+=`👥 +${e.pop} capacité population<br>`;
-  if(e.storage)eff+=`📦 +${e.storage} stockage max<br>`;
-  if(e.mood)eff+=`😊 +${e.mood} humeur/an<br>`;
-  if(e.wood)eff+=`🪵 +${e.wood} bois/an<br>`;
-  if(e.food)eff+=`🍖 +${e.food} nourriture/an<br>`;
-  if(e.defense)eff+=`🛡️ +${e.defense} défense<br>`;
+  const def=BUILDINGS[b.type];
+  const lvl=b.level;
+  const eff=def.effects[lvl-1];
+  let effHtml='';
+  if(eff.pop)effHtml+=`👥 +${eff.pop} capacité population<br>`;
+  if(eff.storage)effHtml+=`📦 +${eff.storage} stockage max<br>`;
+  if(eff.mood)effHtml+=`😊 +${eff.mood} humeur/an<br>`;
+  if(eff.wood)effHtml+=`🪵 +${eff.wood} bois/an<br>`;
+  if(eff.food)effHtml+=`🍖 +${eff.food} nourriture/an<br>`;
+  if(eff.defense)effHtml+=`🛡️ +${eff.defense} défense<br>`;
+  let upg='';
+  if(lvl<3){
+    const cost={w:def.base.w*(lvl+1),s:def.base.s*(lvl+1)};
+    const next=def.effects[lvl];
+    let nextHtml='';
+    if(next.pop)nextHtml+=`👥 +${next.pop} `;
+    if(next.storage)nextHtml+=`📦 +${next.storage} `;
+    if(next.mood)nextHtml+=`😊 +${next.mood} `;
+    if(next.wood)nextHtml+=`🪵 +${next.wood} `;
+    if(next.food)nextHtml+=`🍖 +${next.food} `;
+    if(next.defense)nextHtml+=`🛡️ +${next.defense} `;
+    upg=`<button class="upgrade" onclick="upgradeBuilding(${b.x},${b.y})">⬆️ Améliorer (Niv. ${lvl+1})<br>🪵${cost.w} 🪨${cost.s}<br><small>${nextHtml}</small></button>`;
+  }else{
+    upg=`<div style="margin:10px;opacity:.7">✨ Niveau maximum</div>`;
+  }
   const p=document.getElementById('buildingPanel');
   p.innerHTML=`<div class="panel-box">
-    <h3>${d.n}</h3>
-    <div class="effects">${eff||'Aucun effet'}</div>
+    <h3>${def.name} <span style="font-size:14px;opacity:.7">Niv. ${lvl}/3</span></h3>
+    <div class="effects">${effHtml||'Aucun effet'}</div>
+    ${upg}
+    <br>
     <button onclick="closePanel()">Fermer</button>
     <button class="danger" onclick="demolish(${b.x},${b.y})">Démolir (rend 50%)</button>
   </div>`;
   p.style.display='flex';
 }
 window.closePanel=()=>{document.getElementById('buildingPanel').style.display='none'};
+
+window.upgradeBuilding=(bx,by)=>{
+  const b=bAt(bx,by);
+  if(!b||b.level>=3)return;
+  const def=BUILDINGS[b.type];
+  const cost={w:def.base.w*(b.level+1),s:def.base.s*(b.level+1)};
+  if(!G.admin.unlimited&&(G.r.wood<cost.w||G.r.stone<cost.s)){addLog('❌ Ressources insuffisantes');return}
+  if(!G.admin.unlimited){G.r.wood-=cost.w;G.r.stone-=cost.s}
+  b.level++;
+  b.built=performance.now();
+  addLog(`⬆️ ${def.name} → niveau ${b.level}`);
+  updHUD();showBuildingPanel(b);save();
+};
+
 window.demolish=(bx,by)=>{
   const i=G.buildings.findIndex(b=>b.x===bx&&b.y===by);if(i<0)return;
-  const b=G.buildings[i],d=B[b.type];
-  G.r.wood+=Math.floor(d.w*.5);G.r.stone+=Math.floor(d.s*.5);
+  const b=G.buildings[i],d=BUILDINGS[b.type];
+  const refundMul=b.level;
+  G.r.wood+=Math.floor(d.base.w*.5*refundMul);
+  G.r.stone+=Math.floor(d.base.s*.5*refundMul);
   G.buildings.splice(i,1);closePanel();updHUD();
-  addLog('🏚️ Bâtiment démoli');
+  addLog('🏚️ Bâtiment démoli');save();
 };
 
 // ============ ADMIN ============
@@ -235,22 +271,16 @@ function renderAdminLock(){
     <input id="adminCode" type="text" placeholder="Code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     <div id="adminErr" class="err">❌ Code incorrect</div>
     <button onclick="validateAdmin()">Valider</button>
-    <button class="danger" onclick="closeAdmin()">Annuler</button>
-  `;
+    <button class="danger" onclick="closeAdmin()">Annuler</button>`;
   setTimeout(()=>{
     const i=document.getElementById('adminCode');
     if(i){i.focus();i.addEventListener('keydown',e=>{if(e.key==='Enter')window.validateAdmin()})}
   },60);
 }
-
 window.validateAdmin=()=>{
   const v=document.getElementById('adminCode').value;
-  if(normCode(v)===normCode(ADMIN_CODE)){
-    G.admin.unlocked=true;
-    renderAdminPanel();
-  }else{
-    document.getElementById('adminErr').style.display='block';
-  }
+  if(normCode(v)===normCode(ADMIN_CODE)){G.admin.unlocked=true;renderAdminPanel()}
+  else{document.getElementById('adminErr').style.display='block'}
 };
 
 function renderAdminPanel(){
@@ -259,8 +289,7 @@ function renderAdminPanel(){
     <p>Année actuelle : <strong>${G.year}</strong></p>
     <div style="margin-bottom:12px">
       <button class="${G.admin.unlimited?'ok':''}" onclick="toggleUnlimited()">
-        ${G.admin.unlimited?'✅ Ressources illimitées':'Ressources illimitées'}
-      </button>
+        ${G.admin.unlimited?'✅ Ressources illimitées':'Ressources illimitées'}</button>
     </div>
     <p style="margin-top:10px">Vitesse du temps :</p>
     <div style="margin-bottom:12px">
@@ -270,415 +299,105 @@ function renderAdminPanel(){
     <input id="adminYear" type="number" min="0" max="9999" placeholder="Nouvelle année">
     <button onclick="setYear()">Changer l'année</button>
     <br>
-    <button class="danger" onclick="closeAdmin()">Fermer</button>
-  `;
+    <button class="danger" onclick="newGame()">🗑️ Nouvelle partie</button>
+    <button class="danger" onclick="closeAdmin()">Fermer</button>`;
 }
-
 window.toggleUnlimited=()=>{
   G.admin.unlimited=!G.admin.unlimited;
-  if(G.admin.unlimited){
-    G.r.food=Math.max(G.r.food,9999);
-    G.r.wood=Math.max(G.r.wood,9999);
-    G.r.stone=Math.max(G.r.stone,9999);
-  }
+  if(G.admin.unlimited){G.r.food=Math.max(G.r.food,9999);G.r.wood=Math.max(G.r.wood,9999);G.r.stone=Math.max(G.r.stone,9999)}
   updHUD();renderAdminPanel();
 };
-
-window.setSpeed=(s)=>{
-  G.admin.speed=s;
-  updHUD();
-  renderAdminPanel();
-  addLog(`⏩ Vitesse du temps : ×${s}`);
-};
-
+window.setSpeed=(s)=>{G.admin.speed=s;updHUD();renderAdminPanel();addLog(`⏩ Vitesse ×${s}`)};
 window.setYear=()=>{
   const v=parseInt(document.getElementById('adminYear').value);
   if(isNaN(v)||v<0||v>9999){addLog('❌ Année invalide');return}
-  G.year=v;updHUD();renderAdminPanel();
-  addLog(`📅 Année changée : ${v}`);
+  G.year=v;updHUD();renderAdminPanel();addLog(`📅 Année → ${v}`);
 };
-
+window.newGame=()=>{
+  if(!confirm('Effacer la sauvegarde et recommencer ?'))return;
+  try{localStorage.removeItem('nostris_save')}catch(e){}
+  location.reload();
+};
 document.getElementById('adminBtn').onclick=openAdmin;
-document.getElementById('adminModal').addEventListener('click',e=>{
-  if(e.target.id==='adminModal')window.closeAdmin();
-});
+document.getElementById('adminModal').addEventListener('click',e=>{if(e.target.id==='adminModal')window.closeAdmin()});
+
+// ============ LOUP ============
+function spawnWolf(){
+  if(G.wolf.alive)return;
+  const center=G.buildings[0]||{x:W/2,y:H/2};
+  const angle=Math.random()*Math.PI*2;
+  const dist=5+Math.random()*3;
+  G.wolf.x=Math.max(50,Math.min((W-1)*T-50,center.x*T+T/2+Math.cos(angle)*dist*T));
+  G.wolf.y=Math.max(50,Math.min((H-1)*T-50,center.y*T+T/2+Math.sin(angle)*dist*T));
+  G.wolf.tx=G.wolf.x;G.wolf.ty=G.wolf.y;
+  G.wolf.alive=true;G.wolf.hunted=false;G.wolf.spawnYear=G.year;
+  pickWolfTarget();
+  addLog('🐺 Un loup rôde près du village ! Cliquez dessus');
+  updHUD();
+}
+function pickWolfTarget(){
+  G.wolf.tx=Math.max(50,Math.min((W-1)*T-50,G.wolf.x+(Math.random()-.5)*250));
+  G.wolf.ty=Math.max(50,Math.min((H-1)*T-50,G.wolf.y+(Math.random()-.5)*250));
+}
+function updateWolf(dt){
+  if(!G.wolf.alive||G.wolf.hunted)return;
+  const secs=Math.min(dt/1000,0.1);
+  const dx=G.wolf.tx-G.wolf.x,dy=G.wolf.ty-G.wolf.y;
+  const dist=Math.hypot(dx,dy);
+  if(dist<5){pickWolfTarget()}
+  else{
+    const sp=18;
+    G.wolf.x+=(dx/dist)*sp*secs;
+    G.wolf.y+=(dy/dist)*sp*secs;
+    G.wolf.facing=dx>0?1:-1;
+    G.wolf.phase+=secs*4;
+  }
+}
+function startHunt(){
+  if(!G.wolf.alive||G.wolf.hunted)return;
+  G.wolf.hunted=true;
+  const sorted=[...G.villagers].filter(v=>!v.isChief).sort((a,b)=>
+    Math.hypot(a.x-G.wolf.x,a.y-G.wolf.y)-Math.hypot(b.x-G.wolf.x,b.y-G.wolf.y));
+  const hunters=sorted.slice(0,3);
+  hunters.forEach(v=>{v.isHunter=true});
+  addLog('🏹 Chasseurs en route !');
+  updHUD();
+}
 
 // ============ VILLAGEOIS ============
 function pickTarget(v){
   for(let tries=0;tries<12;tries++){
-    const cx=Math.floor(v.x/T)+Math.floor((Math.random()-0.5)*12);
-    const cy=Math.floor(v.y/T)+Math.floor((Math.random()-0.5)*12);
+    const cx=Math.floor(v.x/T)+Math.floor((Math.random()-.5)*12);
+    const cy=Math.floor(v.y/T)+Math.floor((Math.random()-.5)*12);
     if(cx<0||cy<0||cx>=W||cy>=H)continue;
     const t=tAt(cx,cy);
     if((!t||t.t==='snow')&&!bAt(cx,cy)){
-      v.tx=cx*T+T/2+(Math.random()-0.5)*20;
-      v.ty=cy*T+T/2+(Math.random()-0.5)*20;
+      v.tx=cx*T+T/2+(Math.random()-.5)*20;
+      v.ty=cy*T+T/2+(Math.random()-.5)*20;
       return;
     }
   }
   if(G.buildings.length>0){
     const b=G.buildings[Math.floor(Math.random()*G.buildings.length)];
-    v.tx=b.x*T+T/2+(Math.random()-0.5)*40;
+    v.tx=b.x*T+T/2+(Math.random()-.5)*40;
     v.ty=b.y*T+T/2+40;
   }
 }
-
 function spawnVillager(isChief,x0,y0){
   const center=G.buildings.length>0?G.buildings[0]:{x:W/2,y:H/2};
-  const jitterX=isChief?10:200;
   const bx=x0!==undefined?x0:center.x*T+T/2;
   const by=y0!==undefined?y0:center.y*T+T/2;
   const v={
-    x:bx+(Math.random()-0.5)*jitterX,
-    y:by+(Math.random()-0.5)*jitterX,
-    tx:0,ty:0,
-    speed:isChief?28:20+Math.random()*15,
+    x:bx+(Math.random()-.5)*(isChief?10:200),
+    y:by+(Math.random()-.5)*(isChief?10:200),
+    tx:0,ty:0,speed:isChief?28:20+Math.random()*15,
     phase:Math.random()*Math.PI*2,
     coat:isChief?'#6a4a2a':['#8a6b4a','#7a5a3a','#6a4a2a','#9a7a5a','#5a4a3a'][Math.floor(Math.random()*5)],
     hair:['#3a2a1a','#5a3a1a','#2a1a0a','#7a5a3a'][Math.floor(Math.random()*4)],
-    isChief:!!isChief,
-    facing:1,
-    waiting:Math.random()*2,
-    moving:false
+    isChief:!!isChief,facing:1,waiting:Math.random()*2,moving:false,isHunter:false
   };
-  v.tx=v.x;v.ty=v.y;
-  pickTarget(v);
+  v.tx=v.x;v.ty=v.y;pickTarget(v);
   G.villagers.push(v);
   return v;
 }
-
-function syncVillagers(){
-  const target=Math.min(25,Math.max(3,Math.floor(G.r.pop/30)));
-  while(G.villagers.length<target){spawnVillager(false)}
-  while(G.villagers.length>target){
-    let removed=false;
-    for(let i=G.villagers.length-1;i>=0;i--){
-      if(!G.villagers[i].isChief){G.villagers.splice(i,1);removed=true;break}
-    }
-    if(!removed)break;
-  }
-}
-
-function updateVillagers(dt){
-  const secs=Math.min(dt/1000,0.1);
-  for(const v of G.villagers){
-    if(v.waiting>0){
-      v.waiting-=secs;
-      v.moving=false;
-      continue;
-    }
-    const dx=v.tx-v.x,dy=v.ty-v.y;
-    const dist=Math.hypot(dx,dy);
-    if(dist<4){
-      v.waiting=1+Math.random()*3;
-      pickTarget(v);
-      v.moving=false;
-    }else{
-      const step=v.speed*secs;
-      v.x+=(dx/dist)*step;
-      v.y+=(dy/dist)*step;
-      if(Math.abs(dx)>1)v.facing=dx>0?1:-1;
-      v.phase+=secs*8;
-      v.moving=true;
-    }
-  }
-}
-
-function drawVillager(v){
-  const sx=v.x,sy=v.y;
-  x.fillStyle='rgba(0,0,0,0.28)';
-  x.beginPath();
-  x.ellipse(sx,sy+4,7,3,0,0,Math.PI*2);
-  x.fill();
-  
-  const bob=v.moving?Math.abs(Math.sin(v.phase))*1.5:0;
-  const legShift=v.moving?Math.sin(v.phase)*1.5:0;
-  
-  x.save();
-  x.translate(sx,sy-bob);
-  x.scale(v.facing,1);
-  
-  // Cape du chef (derrière)
-  if(v.isChief){
-    x.fillStyle='#8a8a9a';
-    x.strokeStyle='#4a4a5a';
-    x.lineWidth=1.5;
-    x.beginPath();
-    x.moveTo(-8,-13);
-    x.lineTo(8,-13);
-    x.lineTo(11,-1);
-    x.lineTo(6,2);
-    x.lineTo(0,-1);
-    x.lineTo(-6,2);
-    x.lineTo(-11,-1);
-    x.closePath();
-    x.fill();
-    x.stroke();
-  }
-  
-  // Jambes
-  x.fillStyle='#3a2a1a';
-  x.fillRect(-4+legShift*0.4,-3,3,6);
-  x.fillRect(1-legShift*0.4,-3,3,6);
-  x.fillStyle='#1a1a1a';
-  x.fillRect(-4+legShift*0.4,2,4,2);
-  x.fillRect(1-legShift*0.4,2,4,2);
-  
-  // Corps (manteau)
-  x.fillStyle=v.coat;
-  x.strokeStyle='#3a2a1a';
-  x.lineWidth=1.5;
-  x.beginPath();
-  x.moveTo(-6,-13);
-  x.lineTo(6,-13);
-  x.lineTo(7,-3);
-  x.lineTo(-7,-3);
-  x.closePath();
-  x.fill();
-  x.stroke();
-  
-  // Ceinture
-  x.fillStyle='#2a1a0a';
-  x.fillRect(-6,-7,12,1.5);
-  
-  // Tête (peau pâle)
-  x.fillStyle='#e8e0d5';
-  x.strokeStyle='#4a3a2a';
-  x.lineWidth=1.5;
-  x.beginPath();
-  x.arc(0,-18,5.5,0,Math.PI*2);
-  x.fill();
-  x.stroke();
-  
-  // Yeux noirs
-  x.fillStyle='#000';
-  x.beginPath();
-  x.arc(-2,-18,1,0,Math.PI*2);
-  x.arc(2,-18,1,0,Math.PI*2);
-  x.fill();
-  
-  // Cheveux
-  x.fillStyle=v.hair;
-  x.beginPath();
-  x.arc(0,-19,5.7,Math.PI,0);
-  x.closePath();
-  x.fill();
-  
-  // Barbe
-  x.fillStyle=v.hair;
-  x.beginPath();
-  x.ellipse(0,-14,3.5,2.5,0,0,Math.PI);
-  x.fill();
-  
-  x.restore();
-}
-
-// ============ ÉVÉNEMENTS ============
-const EVENTS=[
-  {t:'🐺 Chasse au loup',d:`Un loup nostrisien à un œil rôde près du village. Sa viande vaut cher.`,
-   c:[{l:'Lancer une chasse',r:()=>{G.r.food+=40;G.r.mood=Math.min(100,G.r.mood+3);addLog('🍖 Chasse réussie ! +40 nourriture')}},
-      {l:'Rester prudents',r:()=>{addLog('Le loup est reparti.')}}]},
-  {t:'👨‍👦 Conflit de pères',d:`Un jeune homme de 18 ans affronte son père selon la tradition nostrisienne.`,
-   c:[{l:'Laisser faire la tradition',r:()=>{if(Math.random()<.5){G.r.pop-=1;G.r.mood-=2;addLog('⚔️ Le père a péri. -1 population')}else{addLog('Le fils a perdu son statut.')}}},
-      {l:'Interdire le combat',r:()=>{G.r.mood=Math.max(0,G.r.mood-5);addLog('😠 La tradition est brisée. -5 humeur')}}]},
-  {t:'🌌 Enfant à visions',d:`Un enfant naît avec des yeux brillants. Il voit ce que les autres ne voient pas.`,
-   c:[{l:'En faire un chaman',r:()=>{G.r.mood=Math.min(100,G.r.mood+10);addLog('✨ Un nouveau chaman voit le jour. +10 humeur')}},
-      {l:'Le laisser vivre normalement',r:()=>{addLog(`L'enfant grandit comme les autres.`)}}]},
-  {t:'🍻 Fête du village',d:`Les Nostris veulent festoyer. Il faut de la nourriture pour tous.`,
-   c:[{l:'Organiser la fête (-30 nourriture)',r:()=>{if(G.r.food>=30){G.r.food-=30;G.r.mood=Math.min(100,G.r.mood+15);addLog('🍻 Fête mémorable ! +15 humeur')}else{G.r.mood=Math.max(0,G.r.mood-5);addLog('❌ Pas assez de nourriture')}}},
-      {l:'Refuser',r:()=>{G.r.mood=Math.max(0,G.r.mood-3);addLog('😐 Le chef est sévère. -3 humeur')}}]},
-  {t:'🚶 Visiteurs étrangers',d:`Des étrangers arrivent, affamés. Ils demandent l'hospitalité nostrisienne.`,
-   c:[{l:'Les accueillir (-20 nourriture)',r:()=>{if(G.r.food>=20){G.r.food-=20;G.r.mood=Math.min(100,G.r.mood+5);G.r.pop+=3;addLog('🤝 Les visiteurs rejoignent le village. +3 pop')}else{addLog('❌ Pas assez de nourriture')}}},
-      {l:'Les chasser',r:()=>{G.r.mood=Math.max(0,G.r.mood-5);addLog('🚫 Les étrangers repartent furieux. -5 humeur')}}]},
-  {t:'🤒 Maladie',d:`Une fièvre se répand dans les habitations. Les chamans peuvent aider.`,
-   c:[{l:'Soigner avec les chamans (-10 bois)',r:()=>{if(G.r.wood>=10){G.r.wood-=10;addLog('💊 Les chamans contiennent la maladie.')}else{G.r.pop-=Math.floor(G.r.pop*.05);addLog('😷 Beaucoup tombent malades.')}}},
-      {l:'Ne rien faire',r:()=>{G.r.pop-=Math.floor(G.r.pop*.08);G.r.mood=Math.max(0,G.r.mood-5);addLog('☠️ La maladie fait des ravages.')}}]}
-];
-window._evOpen=false;
-function triggerEvent(){
-  if(window._evOpen)return;
-  const ev=EVENTS[Math.floor(Math.random()*EVENTS.length)];
-  window._evOpen=true;window._ev=ev;
-  const m=document.getElementById('eventModal');
-  m.innerHTML=`<div class="modal-box">
-    <h2>${ev.t}</h2><p>${ev.d}</p>
-    <div class="choices">${ev.c.map((ch,i)=>`<button onclick="pickChoice(${i})">${ch.l}</button>`).join('')}</div>
-  </div>`;
-  m.style.display='flex';
-}
-window.pickChoice=(i)=>{
-  window._ev.c[i].r();
-  document.getElementById('eventModal').style.display='none';
-  window._evOpen=false;window._ev=null;
-  updHUD();
-};
-
-function yearTick(){
-  G.year++;
-  const t=getTotals();
-  const maxFood=BASE.foodStore+t.storage;
-  const maxWood=BASE.woodStore+t.storage;
-
-  const consumption=Math.floor(G.r.pop/25);
-  const prodFood=BASE.foodBase+t.food;
-
-  if(!G.admin.unlimited){
-    G.r.food=Math.max(0,Math.min(maxFood,G.r.food+prodFood-consumption));
-    G.r.wood=Math.min(maxWood,G.r.wood+t.wood);
-  }
-
-  if(G.r.food>0){G.r.mood=Math.min(100,G.r.mood+t.mood)}
-  else{G.r.mood=Math.max(0,G.r.mood-10)}
-  if(G.r.food===0&&prodFood<consumption){G.r.mood=Math.max(0,G.r.mood-5)}
-
-  const cap=BASE.popCap+t.pop;
-  if(G.r.food>consumption*1.5&&G.r.mood>40&&G.r.pop<cap){
-    const g=Math.max(1,Math.floor(G.r.pop*.03));
-    G.r.pop=Math.min(cap,G.r.pop+g);
-  }else if(G.r.mood<20||G.r.food<consumption*.5){
-    G.r.pop=Math.max(100,G.r.pop-Math.floor(G.r.pop*.02));
-  }
-
-  syncVillagers();
-  addLog(`📅 Année ${G.year}`);
-  if(Math.random()<.4)triggerEvent();
-  updHUD();
-}
-
-// ============ DESSIN ============
-function drawTree(sx,sy,v){const s=.8+v*.4;x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(sx,sy+12,18*s,6*s,0,0,7);x.fill();x.fillStyle='#5a3a1a';x.fillRect(sx-3,sy-5,6,20);for(let i=0;i<3;i++){const yo=-25-i*12,w=22*s-i*4;x.fillStyle=['#2a5a3a','#306a4a','#3a7a5a'][i];x.beginPath();x.moveTo(sx,sy+yo-18*s);x.lineTo(sx-w,sy+yo+5);x.lineTo(sx+w,sy+yo+5);x.closePath();x.fill();x.strokeStyle='#1a3a2a';x.lineWidth=2;x.stroke();}x.fillStyle='#fff';x.beginPath();x.moveTo(sx,sy-25-18*s);x.lineTo(sx-8,sy-20);x.lineTo(sx+8,sy-20);x.closePath();x.fill();}
-function drawRock(sx,sy,v){const s=.8+v*.4;x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(sx,sy+10,16*s,5*s,0,0,7);x.fill();x.fillStyle='#8a8a9a';x.strokeStyle='#4a4a5a';x.lineWidth=2;x.beginPath();x.moveTo(sx-16*s,sy+5);x.lineTo(sx-12*s,sy-8*s);x.lineTo(sx-4*s,sy-12*s);x.lineTo(sx+6*s,sy-10*s);x.lineTo(sx+14*s,sy-2*s);x.lineTo(sx+12*s,sy+6);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(sx-12*s,sy-8*s);x.lineTo(sx-4*s,sy-12*s);x.lineTo(sx+6*s,sy-10*s);x.lineTo(sx+2*s,sy-6*s);x.closePath();x.fill();}
-function drawMountain(sx,sy){x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(sx,sy+18,28,8,0,0,7);x.fill();x.fillStyle='#5a6a7a';x.strokeStyle='#2a3a4a';x.lineWidth=3;x.beginPath();x.moveTo(sx-28,sy+14);x.lineTo(sx,sy-30);x.lineTo(sx+28,sy+14);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(sx,sy-30);x.lineTo(sx-12,sy-6);x.lineTo(sx-4,sy-10);x.lineTo(sx+2,sy-4);x.lineTo(sx+10,sy-12);x.closePath();x.fill();}
-function dHouse(){x.fillStyle='#c97a4a';x.strokeStyle='#5a3a1a';x.lineWidth=3;x.beginPath();x.moveTo(-22,8);x.lineTo(-22,-12);x.lineTo(0,-28);x.lineTo(22,-12);x.lineTo(22,8);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(-22,-12);x.lineTo(0,-28);x.lineTo(22,-12);x.lineTo(16,-8);x.lineTo(0,-20);x.lineTo(-16,-8);x.closePath();x.fill();x.stroke();x.fillStyle='#5a3a1a';x.fillRect(-6,-4,12,12);x.fillStyle='#ffcc44';x.beginPath();x.arc(11,-6,4,0,7);x.fill();x.stroke();}
-function dWarehouse(){x.fillStyle='#8a6b4a';x.strokeStyle='#4a3a2a';x.lineWidth=3;x.beginPath();x.rect(-24,-14,48,22);x.fill();x.stroke();x.fillStyle='#6a4b2a';x.beginPath();x.rect(-26,-20,52,8);x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.rect(-26,-22,52,4);x.fill();x.fillStyle='#4a3a2a';x.fillRect(-8,-6,16,14);x.fillStyle='#a87a4a';x.fillRect(-22,4,8,6);x.fillRect(-12,4,8,6);x.strokeStyle='#4a3a2a';x.lineWidth=1.5;x.strokeRect(-22,4,8,6);x.strokeRect(-12,4,8,6);}
-function dCabin(){x.fillStyle='#a0623a';x.strokeStyle='#4a2a1a';x.lineWidth=3;x.beginPath();x.moveTo(-16,6);x.lineTo(-16,-8);x.lineTo(0,-20);x.lineTo(16,-8);x.lineTo(16,6);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(-18,-8);x.lineTo(0,-22);x.lineTo(18,-8);x.lineTo(14,-5);x.lineTo(0,-17);x.lineTo(-14,-5);x.closePath();x.fill();x.stroke();x.fillStyle='#3a1a0a';x.fillRect(-4,-2,8,8);}
-function dSanctuary(){x.fillStyle='#4a3a5a';x.strokeStyle='#2a1a3a';x.lineWidth=3;x.beginPath();x.moveTo(-20,10);x.lineTo(-20,-8);x.lineTo(-10,-14);x.lineTo(0,-22);x.lineTo(10,-14);x.lineTo(20,-8);x.lineTo(20,10);x.closePath();x.fill();x.stroke();x.fillStyle='#9a4aff';x.beginPath();x.arc(0,-6,4,0,7);x.fill();x.fillStyle='#e6b0ff';x.beginPath();x.arc(0,-6,2,0,7);x.fill();x.fillStyle='#6a3a1a';x.fillRect(-3,-30,6,14);x.fillStyle='#fff';x.beginPath();x.arc(0,-32,4,0,7);x.fill();x.strokeStyle='#2a1a3a';x.lineWidth=2;x.stroke();x.fillStyle='#2a1a3a';x.beginPath();x.arc(-1.5,-33,.8,0,7);x.arc(1.5,-33,.8,0,7);x.fill();}
-function dWorkshop(){x.fillStyle='#6a7a8a';x.strokeStyle='#3a4a5a';x.lineWidth=3;x.beginPath();x.rect(-22,-10,44,18);x.fill();x.stroke();x.fillStyle='#8a9aaa';x.beginPath();x.moveTo(-24,-10);x.lineTo(-16,-20);x.lineTo(16,-20);x.lineTo(24,-10);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(-16,-20);x.lineTo(16,-20);x.lineTo(20,-16);x.lineTo(-20,-16);x.closePath();x.fill();x.fillStyle='#5a6a7a';x.fillRect(14,-30,6,14);x.strokeRect(14,-30,6,14);x.fillStyle='rgba(200,200,200,.6)';x.beginPath();x.arc(17,-34,3,0,7);x.arc(20,-40,4,0,7);x.fill();x.fillStyle='#3a4a5a';x.fillRect(-6,-2,12,10);}
-function dTower(){x.fillStyle='#9a8a6a';x.strokeStyle='#5a4a3a';x.lineWidth=3;x.beginPath();x.moveTo(-14,10);x.lineTo(-12,-32);x.lineTo(12,-32);x.lineTo(14,10);x.closePath();x.fill();x.stroke();x.fillStyle='#7a6a4a';x.beginPath();x.moveTo(-18,-32);x.lineTo(-14,-42);x.lineTo(14,-42);x.lineTo(18,-32);x.closePath();x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(-14,-42);x.lineTo(14,-42);x.lineTo(16,-38);x.lineTo(-16,-38);x.closePath();x.fill();x.fillStyle='#ffcc44';x.fillRect(-2,-22,4,5);x.fillRect(-2,-12,4,5);x.fillStyle='#8a3a3a';x.beginPath();x.moveTo(0,-42);x.lineTo(0,-52);x.lineTo(12,-47);x.closePath();x.fill();x.strokeStyle='#5a2a2a';x.lineWidth=1;x.stroke();}
-
-const draws={house:dHouse,warehouse:dWarehouse,cabin:dCabin,sanctuary:dSanctuary,workshop:dWorkshop,tower:dTower};
-
-function drawBuilding(b,sx,sy){
-  const t=performance.now()-b.built,sc=Math.min(1,t/300),pop=1+Math.sin(Math.min(1,t/300)*Math.PI)*.15;
-  x.save();x.translate(sx,sy);x.scale(sc*pop,sc*pop);
-  x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(0,12,26,8,0,0,7);x.fill();
-  draws[b.type]();
-  x.restore();
-}
-
-function drawGrid(){
-  const sx0=Math.max(0,Math.floor(G.cam.x/T)),sy0=Math.max(0,Math.floor(G.cam.y/T));
-  const sx1=Math.min(W,Math.ceil((G.cam.x+c.width/G.cam.z)/T)),sy1=Math.min(H,Math.ceil((G.cam.y+c.height/G.cam.z)/T));
-  x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=1;
-  for(let i=sx0;i<=sx1;i++){x.beginPath();x.moveTo(i*T,sy0*T);x.lineTo(i*T,sy1*T);x.stroke()}
-  for(let j=sy0;j<=sy1;j++){x.beginPath();x.moveTo(sx0*T,j*T);x.lineTo(sx1*T,j*T);x.stroke()}
-}
-
-function drawPreview(t){
-  if(!t||t.x<0||t.y<0||t.x>=W||t.y>=H)return;
-  const sx=t.x*T+T/2,sy=t.y*T+T/2;
-  const ter=tAt(t.x,t.y),canB=!ter||ter.t==='snow',occ=bAt(t.x,t.y);
-  const d=B[G.mode],canA=G.admin.unlimited||(G.r.wood>=d.w&&G.r.stone>=d.s);
-  x.fillStyle=(canB&&!occ&&canA)?'rgba(0,255,100,.35)':'rgba(255,50,50,.4)';
-  x.fillRect(t.x*T,t.y*T,T,T);
-  x.save();x.globalAlpha=.6;x.translate(sx,sy);draws[G.mode]();x.restore();
-}
-
-// ============ INPUT ============
-const pointers=new Map();let panStart=null,pinchStart=null;
-function s2w(sx,sy){return{x:sx/G.cam.z+G.cam.x,y:sy/G.cam.z+G.cam.y}}
-function s2t(sx,sy){const w=s2w(sx,sy);return{x:Math.floor(w.x/T),y:Math.floor(w.y/T)}}
-function clamp(){const vw=c.width/G.cam.z,vh=c.height/G.cam.z;G.cam.x=Math.max(-100,Math.min(W*T-vw+100,G.cam.x));G.cam.y=Math.max(-100,Math.min(H*T-vh+100,G.cam.y))}
-
-c.addEventListener('pointerdown',e=>{
-  c.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(G.mode){const t=s2t(e.clientX,e.clientY);place(t.x,t.y);return}
-  if(pointers.size===1){panStart={x:e.clientX,y:e.clientY,camX:G.cam.x,camY:G.cam.y,moved:false}}
-  else if(pointers.size===2){const p=[...pointers.values()];pinchStart={d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),z:G.cam.z};panStart=null}
-});
-c.addEventListener('pointermove',e=>{
-  if(!pointers.has(e.pointerId))return;
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pointers.size===2&&pinchStart){
-    const p=[...pointers.values()];const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
-    G.cam.z=Math.max(.4,Math.min(2.5,pinchStart.z*d/pinchStart.d));clamp();
-  }else if(panStart){
-    const dx=e.clientX-panStart.x,dy=e.clientY-panStart.y;
-    if(Math.abs(dx)>3||Math.abs(dy)>3)panStart.moved=true;
-    if(panStart.moved){G.cam.x=panStart.camX-dx/G.cam.z;G.cam.y=panStart.camY-dy/G.cam.z;clamp()}
-  }
-  G.hover=s2t(e.clientX,e.clientY);
-});
-c.addEventListener('pointerup',e=>{
-  pointers.delete(e.pointerId);
-  if(panStart&&!panStart.moved){const t=s2t(e.clientX,e.clientY);handleBuildingClick(t.x,t.y)}
-  panStart=null;pinchStart=null;
-});
-c.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);panStart=null;pinchStart=null});
-c.addEventListener('wheel',e=>{e.preventDefault();G.cam.z=Math.max(.4,Math.min(2.5,G.cam.z*(e.deltaY<0?1.1:.9)));clamp()},{passive:false});
-c.addEventListener('contextmenu',e=>{e.preventDefault();if(G.mode){G.mode=null;updMenu()}});
-
-// ============ RENDER ============
-let last=performance.now();
-function render(now=performance.now()){
-  const dt=now-last;last=now;
-  const g=x.createLinearGradient(0,0,0,c.height);
-  g.addColorStop(0,'#a8c8e0');g.addColorStop(1,'#d8e8f0');
-  x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
-  if(!G.started){requestAnimationFrame(render);return}
-
-  // Vitesse ×N
-  G.timer+=dt*G.admin.speed;
-  if(G.timer>=30000){G.timer=0;yearTick()}
-
-  updateVillagers(dt);
-
-  x.save();x.scale(G.cam.z,G.cam.z);x.translate(-G.cam.x,-G.cam.y);
-  for(const t of G.terrain){
-    const sx=t.x*T+T/2,sy=t.y*T+T/2;
-    if(t.t==='tree')drawTree(sx,sy,t.v);
-    else if(t.t==='rock')drawRock(sx,sy,t.v);
-    else if(t.t==='mountain')drawMountain(sx,sy);
-  }
-  if(G.mode)drawGrid();
-
-  // Y-sort : bâtiments + villageois
-  const entities=[];
-  for(const b of G.buildings)entities.push({y:b.y*T+T/2,kind:'b',ref:b});
-  for(const v of G.villagers)entities.push({y:v.y,kind:'v',ref:v});
-  entities.sort((a,b)=>a.y-b.y);
-  for(const e of entities){
-    if(e.kind==='b')drawBuilding(e.ref,e.ref.x*T+T/2,e.ref.y*T+T/2);
-    else drawVillager(e.ref);
-  }
-
-  if(G.mode&&G.hover)drawPreview(G.hover);
-  x.restore();
-  requestAnimationFrame(render);
-}
-
-document.getElementById('go').onclick=()=>{
-  G.chief=document.getElementById('name').value.trim()||'Chef sans nom';
-  G.started=true;genTerrain();
-  const cx=Math.floor(W/2),cy=Math.floor(H/2);
-  for(let y=cy-3;y<=cy+3;y++)for(let xx=cx-3;xx<=cx+3;xx++){const t=tAt(xx,y);if(t)t.t='snow'}
-  const old=performance.now()-10000;
-  G.buildings.push({x:cx,y:cy,type:'house',built:old});
-  G.buildings.push({x:cx-1,y:cy,type:'warehouse',built:old});
-  G.buildings.push({x:cx+1,y:cy,type:'tower',built:old});
-
-  // Chef + villageois
-  spawnVillager(true,cx*T+T/2,cy*T+T/2+45);
-  syncVillagers();
-
-  document.getElementById('start').style.display='none';
-  updHUD();updMenu();
-  G.cam.x=cx*T-c.width/2+T/2;G.cam.y=cy*T-c.height/2+T/2;clamp();
-  addLog(`Bienvenue, ${G.chief} ! (v0.4.2)`);
-};
-
-render();
-</script>
-</body>
-</html>
+function syncVi
