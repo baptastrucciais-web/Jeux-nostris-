@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Les Nostris 0.5.2</title>
+<title>Les Nostris 0.6.0</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%;overflow:hidden;font-family:Segoe UI,sans-serif;background:#1a2333;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -83,7 +83,7 @@
     <input id="name" placeholder="Nom du chef de la meute" maxlength="20"><br>
     <button id="go">FONDER LE VILLAGE</button>
     <button id="continueBtn" style="display:none" onclick="continueGame()">▶ Continuer</button>
-    <div class="ver">v0.5.2 tablette</div>
+    <div class="ver">v0.6.0 tablette</div>
   </div>
 </div>
 
@@ -137,12 +137,13 @@ function genTerrain(){
     G.terrain.push({x:xx,y,t,v:rng()});
   }
 }
-// terrain est généré dans l'ordre y puis x → accès direct par index
+// terrain généré dans l'ordre y puis x → accès direct par index
 const tAt=(xx,y)=>(xx<0||y<0||xx>=W||y>=H)?undefined:G.terrain[y*W+xx];
 const bAt=(xx,y)=>G.buildings.find(b=>b.x===xx&&b.y===y);
 
 // ===== COLLISION (montagnes + bâtiments) =====
 function isBlocked(wx,wy){
+  if(!isFinite(wx)||!isFinite(wy))return false;
   const tx=Math.floor(wx/T),ty=Math.floor(wy/T);
   if(tx<0||ty<0||tx>=W||ty>=H)return true;
   const terr=tAt(tx,ty);
@@ -153,15 +154,16 @@ function isBlocked(wx,wy){
   }
   return false;
 }
-// Glissement le long des murs. Si déjà dans un obstacle (spawn), autorise la sortie.
+// Glissement le long des murs. Renvoie un vrai booléen (moved or not).
 function moveEntity(ent,mx,my){
-  const cb=isBlocked(ent.x,ent.y);
+  if(!isFinite(mx))mx=0;
+  if(!isFinite(my))my=0;
   const nx=ent.x+mx,ny=ent.y+my;
-  if(cb){ent.x=nx;ent.y=ny;return true}
-  let fx=ent.x,fy=ent.y;
-  if(!isBlocked(nx,fy))fx=nx;
-  if(!isBlocked(fx,ny))fy=ny;
-  return (fx!==ent.x)||(fy!==ent.y);
+  if(isBlocked(ent.x,ent.y)){ent.x=nx;ent.y=ny;return true}
+  let moved=false;
+  if(!isBlocked(nx,ent.y)){ent.x=nx;moved=true}
+  if(!isBlocked(ent.x,ny)){ent.y=ny;moved=true}
+  return moved;
 }
 
 function getTotals(){
@@ -404,8 +406,11 @@ function pickWolfTarget(){
   G.wolf.ty=Math.max(50,Math.min((H-1)*T-50,G.wolf.y+(Math.random()-.5)*250));
 }
 function updateWolf(dt){
-  if(!G.wolf.alive||G.wolf.hunted)return;
-  const secs=Math.min(dt/1000,0.1);
+  if(!G.wolf.alive)return;
+  // Sécurité : si le loup est marqué "hunted" mais plus aucun chasseur (ex: rechargement), on relance la chasse
+  if(G.wolf.hunted&&!G.villagers.some(v=>v.isHunter)){G.wolf.hunted=false;updHUD()}
+  if(G.wolf.hunted)return;
+  const secs=Math.max(0,Math.min(dt/1000,0.1));
   const dx=G.wolf.tx-G.wolf.x,dy=G.wolf.ty-G.wolf.y;
   const dist=Math.hypot(dx,dy);
   if(dist<5){pickWolfTarget();return}
@@ -479,12 +484,12 @@ function syncVillagers(){
   }
 }
 function updateVillagers(dt){
-  const secs=Math.min(dt/1000,0.1);
+  const secs=Math.max(0,Math.min(dt/1000,0.1));
   let wolfKilled=false;
   for(const v of G.villagers){
     if(v.isHunter&&G.wolf.alive&&!wolfKilled){
       const dx=G.wolf.x-v.x,dy=G.wolf.y-v.y;
-      const dist=Math.hypot(dx,dy);
+      const dist=Math.hypot(dx,dy)||1;
       if(dist<35){
         wolfKilled=true;G.wolf.alive=false;
         const reward=60+Math.floor(Math.random()*40);
@@ -496,21 +501,29 @@ function updateVillagers(dt){
       const step=55*secs;
       const mx=(dx/dist)*step,my=(dy/dist)*step;
       const moved=moveEntity(v,mx,my);
-      if(!moved){const p=Math.random()<0.5?1:-1;moveEntity(v,-my*p,mx*p)}
+      if(!moved){
+        const s=Math.random()<.5?1:-1;
+        moveEntity(v,-my*s,mx*s);
+      }
       v.facing=dx>0?1:-1;v.phase+=secs*10;v.moving=true;
       continue;
     }
     if(v.waiting>0){v.waiting-=secs;v.moving=false;continue}
     const dx=v.tx-v.x,dy=v.ty-v.y;
     const dist=Math.hypot(dx,dy);
-    if(dist<4){v.waiting=1+Math.random()*3;pickTarget(v);v.moving=false}
-    else{
-      const step=v.speed*secs;
-      const moved=moveEntity(v,(dx/dist)*step,(dy/dist)*step);
-      if(!moved){v.waiting=0.3;pickTarget(v);v.moving=false;continue}
-      if(Math.abs(dx)>1)v.facing=dx>0?1:-1;
-      v.phase+=secs*8;v.moving=true;
+    if(dist<4){v.waiting=.5+Math.random()*2;pickTarget(v);v.moving=false;continue}
+    const step=v.speed*secs;
+    const moved=moveEntity(v,(dx/dist)*step,(dy/dist)*step);
+    if(!moved){
+      const s=v.slide||(v.slide=(Math.random()<.5?1:-1));
+      moveEntity(v,-(dy/dist)*step*.7*s,(dx/dist)*step*.7*s);
+      v.stuck=(v.stuck||0)+1;
+      if(v.stuck>20){v.stuck=0;pickTarget(v)}
+      v.moving=false;continue;
     }
+    v.stuck=0;
+    if(Math.abs(dx)>1)v.facing=dx>0?1:-1;
+    v.phase+=secs*8;v.moving=true;
   }
   if(wolfKilled)G.villagers.forEach(h=>h.isHunter=false);
 }
@@ -767,7 +780,7 @@ function drawPreview(t){
   x.save();x.globalAlpha=.6;x.translate(sx,sy);draws[G.mode](1);x.restore();
 }
 
-// ============ SPRITES & SOL (mis en cache) ============
+// ============ SPRITES & SOL ============
 const OUTL='#1f2a44';
 function spr(w,h,fn,sc=3){const k=document.createElement('canvas');k.width=w*sc;k.height=h*sc;const g=k.getContext('2d');g.scale(sc,sc);g.lineJoin='round';fn(g,w,h);k.w=w;k.h=h;return k}
 function poly(g,p,fill,lw){g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fillStyle=fill;g.fill();if(lw){g.lineWidth=lw;g.strokeStyle=OUTL;g.stroke()}}
@@ -964,7 +977,7 @@ function loadGame(){
   }catch(e){return false}
 }
 
-// ============ INPUT TACTILE FIABLE ============
+// ============ INPUT TACTILE ============
 const pointers=new Map();
 let panStart=null, pinchStart=null, tapStart=null;
 
@@ -1154,7 +1167,7 @@ function startNewGame(){
   updHUD();updMenu();
   G.cam.x=cx*T-VW/2+T/2;G.cam.y=cy*T-VH/2+T/2;clamp();
   initFlakes();
-  addLog(`Bienvenue, ${G.chief} ! (v0.5.2)`);
+  addLog(`Bienvenue, ${G.chief} ! (v0.6.0)`);
   save();
 }
 document.getElementById('go').onclick=startNewGame;
