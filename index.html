@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Les Nostris 0.8.1 — Saisons, Recherche & Ruines</title>
+<title>Les Nostris 0.9.0 — IA, Chemins & Lumières</title>
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#101b2a;color:#fff;font-family:Georgia,"Segoe UI",sans-serif;user-select:none}
 canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
@@ -40,7 +40,7 @@ button{font-family:inherit}.action{padding:11px 16px;margin:4px;background:linea
 <div id="wolfAlert">🐺 Un loup rôde ! Tapez dessus</div><div id="modeHint"></div>
 <div id="menu"></div><div id="log"></div><button id="adminBtn">⚙️</button>
 <div id="adminModal"></div><div id="eventModal"></div><div id="buildingPanel"></div><div id="merchantModal"></div>
-<div id="start"><div class="box"><h1>LES NOSTRIS</h1><p>Clan des Neiges — Année 120</p><input id="name" maxlength="20" placeholder="Nom du chef de la meute"><br><button class="action" id="go">FONDER LE VILLAGE</button><button class="action" id="continueBtn" style="display:none" onclick="continueGame()">▶ Continuer</button><p style="opacity:.6;font-size:11px">v0.8.1 — saisons, recherche & ruines</p></div></div>
+<div id="start"><div class="box"><h1>LES NOSTRIS</h1><p>Clan des Neiges — Année 120</p><input id="name" maxlength="20" placeholder="Nom du chef de la meute"><br><button class="action" id="go">FONDER LE VILLAGE</button><button class="action" id="continueBtn" style="display:none" onclick="continueGame()">▶ Continuer</button><p style="opacity:.6;font-size:11px">v0.9.0 — IA améliorée, chemins & lumières</p></div></div>
 <script>
 const c=document.querySelector('#c'),ctx=c.getContext('2d');let VW=innerWidth,VH=innerHeight,DPR=1;
 function resize(){VW=innerWidth;VH=innerHeight;DPR=Math.min(2,devicePixelRatio||1);c.width=VW*DPR;c.height=VH*DPR}addEventListener('resize',resize);resize();
@@ -90,23 +90,14 @@ const GOD_EVENTS=[
  ]}
 ];
 const snowParticles=[];for(let i=0;i<60;i++)snowParticles.push({x:Math.random()*VW,y:Math.random()*VH,s:1+Math.random()*2,vx:(Math.random()-.5)*.3,vy:.5+Math.random()*1.5});
-const G={started:false,chief:'',year:120,r:{pop:500,food:180,wood:90,stone:45,mood:65},buildings:[],terrain:[],villagers:[],ruins:[],mode:null,cam:{x:1200,y:900,z:1},admin:{unlocked:false,unlimited:false,speed:1},seed:1,paused:false,wolf:{alive:false,x:0,y:0,phase:0},wolfPack:false,taps:[],armory:{iceBlade:0,forestBow:0,runeShield:0},research:{plow:false,frames:false,lances:false,runes:false},merchant:null,nextMerchant:128};
+const G={started:false,chief:'',year:120,r:{pop:500,food:180,wood:90,stone:45,mood:65},buildings:[],terrain:[],villagers:[],ruins:[],mode:null,cam:{x:1200,y:900,z:1},admin:{unlocked:false,unlimited:false,speed:1},seed:1,paused:false,wolf:{alive:false,x:0,y:0,phase:0},wolfPack:false,taps:[],armory:{iceBlade:0,forestBow:0,runeShield:0},research:{plow:false,frames:false,lances:false,runes:false},merchant:null,nextMerchant:128,timeOfDay:0.5,dayCycle:180};
 function rng(seed){let s=seed%233280;return()=>((s=(s*9301+49297)%233280)/233280)}
 function genTerrain(){G.terrain=[];let r=rng(G.seed);for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){let n=r();G.terrain.push({x:xx,y,t:n>.925?'mountain':n>.79?'tree':n>.70?'rock':'snow',v:r(),seed:r()})}}
 const tAt=(a,b)=>a<0||b<0||a>=W||b>=H?null:G.terrain[b*W+a],bAt=(a,b)=>G.buildings.find(q=>q.x===a&&q.y===b);
-
-// ===== DÉGAGEMENT 5×5 AUTOUR DE L'HÔTEL DE VILLE =====
-function clearTownHallArea(){
-  const th=G.buildings.find(b=>b.type==='townhall');
-  if(!th)return;
-  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
-    const tx=th.x+dx,ty=th.y+dy;
-    const tile=tAt(tx,ty);
-    if(tile&&tile.t!=='snow')tile.t='snow';
-  }
-  G.ruins=G.ruins.filter(r=>Math.abs(r.x-th.x)>2||Math.abs(r.y-th.y)>2);
-}
-
+function clearTownHallArea(){const th=G.buildings.find(b=>b.type==='townhall');if(!th)return;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const tx=th.x+dx,ty=th.y+dy;const tile=tAt(tx,ty);if(tile&&tile.t!=='snow')tile.t='snow'}G.ruins=G.ruins.filter(r=>Math.abs(r.x-th.x)>2||Math.abs(r.y-th.y)>2)}
+function townHallPos(){const th=G.buildings.find(b=>b.type==='townhall');return th?{x:th.x,y:th.y}:null}
+function isInTownSquare(tx,ty){const th=townHallPos();if(!th)return false;return Math.abs(tx-th.x)<=2&&Math.abs(ty-th.y)<=2}
+function darknessLevel(){const c=(1+Math.cos(2*Math.PI*G.timeOfDay))/2;return Math.min(1,Math.max(0,(c-0.3)/0.4))}
 function warriorPower(){return G.research.lances?2.5:2}
 function weaponDefense(){return Object.entries(G.armory||{}).reduce((sum,[key,count])=>sum+(MERCHANT_ITEMS[key]?.def||0)*count,0)}
 function totals(){let o={pop:0,storage:0,mood:0,wood:0,food:0,defense:0,repro:0};for(let b of G.buildings)for(let k in BUILDINGS[b.type].effects[b.level-1])o[k]=(o[k]||0)+BUILDINGS[b.type].effects[b.level-1][k];if(G.research.plow)o.food=(o.food||0)+2*G.buildings.filter(b=>b.type==='cabin').length;return o}
@@ -116,13 +107,20 @@ function workersAt(b){return G.villagers.filter(v=>v.workAt&&v.workAt.x===b.x&&v
 function countJob(j){return G.villagers.filter(v=>v.job===j).length}
 let logTimer;function log(s){let e=document.querySelector('#log');e.textContent=s;e.style.opacity=1;clearTimeout(logTimer);logTimer=setTimeout(()=>e.style.opacity=0,3500)}
 function seasonData(){return SEASONS[G.year%4]}
-function hud(){let t=totals(),s=seasonData();for(let [id,val] of Object.entries({pop:G.r.pop,popCap:BASE.popCap+t.pop,food:G.admin.unlimited?'∞':G.r.food,wood:G.admin.unlimited?'∞':G.r.wood,stone:G.admin.unlimited?'∞':G.r.stone,mood:G.r.mood,def:totalDefense(),year:G.year,seasonInd:s.icon+' '+s.name,speedInd:G.admin.speed>1?'×'+G.admin.speed:''})){const el=document.getElementById(id);if(el)el.textContent=val}document.querySelector('#wolfAlert').style.display=G.wolf.alive||G.wolfPack?'block':'none';document.querySelector('#wolfAlert').textContent=G.wolfPack?'🐺🐺🐺 MEUTE DE LOUPS !':'🐺 Un loup rôde ! Tapez dessus';let mh=document.querySelector('#modeHint');mh.style.display=G.mode?'block':'none';mh.textContent=G.mode?'🏗️ Mode : '+BUILDINGS[G.mode].name+' — tapez le sol':''}
+function hud(){let t=totals(),s=seasonData(),tod=G.timeOfDay;const todIcon=(tod<0.22||tod>0.82)?'🌙 ':(tod<0.3||tod>0.7)?'🌆 ':'☀️ ';for(let [id,val] of Object.entries({pop:G.r.pop,popCap:BASE.popCap+t.pop,food:G.admin.unlimited?'∞':G.r.food,wood:G.admin.unlimited?'∞':G.r.wood,stone:G.admin.unlimited?'∞':G.r.stone,mood:G.r.mood,def:totalDefense(),year:G.year,seasonInd:todIcon+s.icon+' '+s.name,speedInd:G.admin.speed>1?'×'+G.admin.speed:''})){const el=document.getElementById(id);if(el)el.textContent=val}document.querySelector('#wolfAlert').style.display=G.wolf.alive||G.wolfPack?'block':'none';document.querySelector('#wolfAlert').textContent=G.wolfPack?'🐺🐺🐺 MEUTE DE LOUPS !':'🐺 Un loup rôde ! Tapez dessus';let mh=document.querySelector('#modeHint');mh.style.display=G.mode?'block':'none';mh.textContent=G.mode?'🏗️ Mode : '+BUILDINGS[G.mode].name+' — tapez le sol':''}
 function menu(){let m=document.querySelector('#menu');m.innerHTML='';for(let k in BUILDINGS){let d=BUILDINGS[k];if(d.prebuilt||d.unique&&G.buildings.some(b=>b.type===k))continue;let e=document.createElement('div');e.className='btn'+(G.mode===k?' active':'');let cf=G.research.frames?0.85:1;e.innerHTML=d.name+'<div class="cost">🪵'+Math.round(d.base.w*cf)+' 🪨'+Math.round(d.base.s*cf)+'</div>';e.onclick=()=>{G.mode=G.mode===k?null:k;menu();hud()};m.append(e)}if(G.mode){let a=document.createElement('div');a.className='btn cancel';a.innerHTML='✕<div class="cost">Annuler</div>';a.onclick=()=>{G.mode=null;menu();hud()};m.append(a)}}
 function save(){try{localStorage.setItem('nostris_save',JSON.stringify({chief:G.chief,year:G.year,r:G.r,seed:G.seed,buildings:G.buildings.map(b=>({...b,workers:workersAt(b)})),ruins:G.ruins,research:G.research,admin:G.admin,armory:G.armory,merchant:G.merchant,nextMerchant:G.nextMerchant}))}catch(e){}}
-function spawnVillager(){let th=G.buildings.find(b=>b.type==='townhall'),cx=th?(th.x+.5)*T:1200,cy=th?(th.y+.5)*T:900;let v={x:cx+(Math.random()-.5)*100,y:cy+(Math.random()-.5)*100,tx:cx,ty:cy,phase:Math.random()*6,speed:25+Math.random()*20,job:'idle',workAt:null};target(v);G.villagers.push(v)}
-function target(v){for(let i=0;i<30;i++){let a=Math.random()*W|0,b=Math.random()*H|0,t=tAt(a,b);if(t&&t.t!=='mountain'&&!bAt(a,b)){v.tx=(a+.5)*T;v.ty=(b+.5)*T;return}}v.tx=v.x;v.ty=v.y}
+function blocked(wx,wy){let a=Math.floor(wx/T),b=Math.floor(wy/T),t=tAt(a,b);return !t||t.t==='mountain'||!!bAt(a,b)}
+function findFreeTileNear(cx,cy,maxR=6){for(let r=0;r<=maxR;r++){for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;let a=cx+dx,b=cy+dy,t=tAt(a,b);if(t&&t.t!=='mountain'&&!bAt(a,b))return {x:a,y:b}}}return {x:cx,y:cy}}
+function pickAround(v,b,radius){for(let i=0;i<30;i++){const dx=Math.floor(Math.random()*(radius*2+1))-radius,dy=Math.floor(Math.random()*(radius*2+1))-radius;if(dx===0&&dy===0)continue;const a=b.x+dx,bb=b.y+dy,t=tAt(a,bb);if(t&&t.t!=='mountain'&&!bAt(a,bb)){v.tx=(a+.5)*T;v.ty=(bb+.5)*T;return true}}return false}
+function target(v,nearby=false){
+  if(v.workAt){const b=bAt(v.workAt.x,v.workAt.y);if(b){if(pickAround(v,b,nearby?1:2))return}}
+  if(G.buildings.length>0){const tx=v.x/T,ty=v.y/T;const cands=G.buildings.filter(b=>Math.hypot(b.x-tx,b.y-ty)<=5);const pool=cands.length>0?cands:G.buildings;const b=pool[Math.floor(Math.random()*pool.length)];if(pickAround(v,b,nearby?1:2))return}
+  const sp=findFreeTileNear(Math.floor(v.x/T),Math.floor(v.y/T),4);v.tx=(sp.x+.5)*T;v.ty=(sp.y+.5)*T;
+}
+function spawnVillager(){let th=G.buildings.find(b=>b.type==='townhall'),cx=th?th.x:20,cy=th?th.y:15;let spot=findFreeTileNear(cx,cy,6);let v={x:(spot.x+.2+Math.random()*.6)*T,y:(spot.y+.2+Math.random()*.6)*T,tx:0,ty:0,phase:Math.random()*6,speed:25+Math.random()*20,job:'idle',workAt:null,stuck:0,lastX:0,lastY:0};v.tx=v.x;v.ty=v.y;target(v);G.villagers.push(v)}
 function sync(){let n=Math.min(40,Math.ceil(G.r.pop/15));while(G.villagers.length<n)spawnVillager();while(G.villagers.length>n){let i=G.villagers.findIndex(v=>v.job==='idle');G.villagers.splice(i<0?G.villagers.length-1:i,1)}}
-function place(a,b){let t=tAt(a,b),d=BUILDINGS[G.mode];if(!t||t.t!=='snow'||bAt(a,b)){log('❌ Emplacement indisponible');return}if(G.ruins.some(r=>r.x===a&&r.y===b&&!r.explored)){log('❌ Une ruine occupe cet emplacement');return}let cf=G.research.frames?0.85:1,wc=Math.round(d.base.w*cf),sc=Math.round(d.base.s*cf);if(!G.admin.unlimited&&(G.r.wood<wc||G.r.stone<sc)){log('❌ Ressources insuffisantes');return}if(!G.admin.unlimited){G.r.wood-=wc;G.r.stone-=sc}G.buildings.push({x:a,y:b,type:G.mode,level:1});G.mode=null;menu();hud();save();log('✅ '+d.name+' construit')}
+function place(a,b){let t=tAt(a,b),d=BUILDINGS[G.mode];if(!t||t.t!=='snow'||bAt(a,b)){log('❌ Emplacement indisponible');return}if(G.ruins.some(r=>r.x===a&&r.y===b&&!r.explored)){log('❌ Une ruine occupe cet emplacement');return}let cf=G.research.frames?0.85:1,wc=Math.round(d.base.w*cf),sc=Math.round(d.base.s*cf);if(!G.admin.unlimited&&(G.r.wood<wc||G.r.stone<sc)){log('❌ Ressources insuffisantes');return}if(!G.admin.unlimited){G.r.wood-=wc;G.r.stone-=sc}G.buildings.push({x:a,y:b,type:G.mode,level:1});for(let v of G.villagers){if(Math.floor(v.x/T)===a&&Math.floor(v.y/T)===b){let sp=findFreeTileNear(a,b,5);v.x=(sp.x+.5)*T;v.y=(sp.y+.5)*T;target(v)}}G.mode=null;menu();hud();save();log('✅ '+d.name+' construit')}
 function panel(b){let d=BUILDINGS[b.type],e=d.effects[b.level-1],j=BUILDING_JOBS[b.type],eff=Object.entries(e).map(([k,v])=>({pop:'👥 capacité',storage:'📦 stockage',mood:'😊 humeur/an',wood:'🪵 bois/an',food:'🍖 nourriture/an',defense:'🛡️ défense',repro:'💕 couples max'}[k]+' +'+v)).join('<br>');let s=`<div class="panel-box"><h3>${d.name} — Niv. ${b.level}/3</h3><p>${eff||'Aucun effet'}</p>`;if(b.type==='workshop'){let rhtml='<div class="jobbox"><b>🔬 Recherche</b>';for(let [key,r] of Object.entries(RESEARCH)){if(b.level<r.req)rhtml+=`<div style="opacity:.5;margin:6px 0">🔒 ${r.icon} ${r.name} — Niv. ${r.req} requis</div>`;else if(G.research[key])rhtml+=`<div style="color:#8fd48f;margin:6px 0">✅ ${r.icon} ${r.name} — ${r.desc}</div>`;else rhtml+=`<div style="margin:6px 0"><button class="action" onclick="buyResearch('${key}')">${r.icon} ${r.name}</button><br><small>${r.desc} · 🪵${r.w} 🪨${r.s}</small></div>`}rhtml+='</div>';s+=rhtml}if(j)s+=`<div class="jobbox"><b>${JOBS[j].icon} ${JOBS[j].name}</b><div class="count">Employés : ${workersAt(b)} / ${WORKER_CAP[b.level]}</div><button class="action" onclick="assign(${b.x},${b.y})">➕ Assigner</button><button class="action" onclick="unassign(${b.x},${b.y})">➖ Retirer</button></div>`;if(b.level<3){let cf=G.research.frames?0.85:1,n=b.level+1;s+=`<button class="action" onclick="upgrade(${b.x},${b.y})">⬆️ Améliorer (🪵${Math.round(d.base.w*n*cf)} 🪨${Math.round(d.base.s*n*cf)})</button>`}else s+='<p>Niveau maximum</p>';if(!d.indestructible)s+=`<button class="action danger" onclick="demolish(${b.x},${b.y})">Démolir</button>`;s+='<button class="action" onclick="closePanel()">Fermer</button></div>';let p=document.querySelector('#buildingPanel');p.innerHTML=s;p.style.display='flex'}
 window.closePanel=()=>document.querySelector('#buildingPanel').style.display='none';
 window.buyResearch=key=>{let r=RESEARCH[key];if(!r||G.research[key])return;if(!G.admin.unlimited&&(G.r.wood<r.w||G.r.stone<r.s)){log('❌ Ressources insuffisantes');return}if(!G.admin.unlimited){G.r.wood-=r.w;G.r.stone-=r.s}G.research[key]=true;log('🔬 Recherche débloquée : '+r.name);hud();save();let wb=G.buildings.find(b=>b.type==='workshop');if(wb)panel(wb)};
@@ -148,19 +146,151 @@ function tick(){const prevSeason=G.year%4;G.year++;const newSeason=G.year%4;if(G
  else if(Math.random()<.11){const god=GOD_EVENTS[Math.floor(Math.random()*GOD_EVENTS.length)];event(god.title,god.desc,god.choices)}
  else if(Math.random()<.14)event('🎲 Événement du clan','Une bonne année apporte son lot de surprises.',[{label:'Récolte (+40 nourriture)',fn:()=>G.r.food+=40},{label:'Fête (+12 humeur)',fn:()=>G.r.mood=Math.min(100,G.r.mood+12)}]);
  else if(G.year>130&&Math.random()<.05){G.wolfPack=true;let power=3+Math.floor((G.year-120)/30);let defNow=totalDefense();event('🐺 Meute de loups !','Puissance de la meute : '+power+' — Votre défense : '+defNow,[{label:'Défendre',fn:()=>{let def=totalDefense();if(def>=power){G.r.food+=power*15;G.r.wood+=power*5;G.r.mood=Math.min(100,G.r.mood+10);log('🏆 Meute repoussée !')}else{let loss=(power-def)*8;G.r.pop=Math.max(0,G.r.pop-loss);G.r.food=Math.max(0,G.r.food-loss*2);G.r.mood=Math.max(0,G.r.mood-15);log('💔 Le village a subi des pertes')}G.wolfPack=false}}])}else if(G.year>120&&!G.wolf.alive&&Math.random()<.08){G.wolf={alive:true,x:Math.random()<.5?0:W*T,y:Math.random()*H*T,phase:0};log('🐺 Un loup rôde ! Tapez dessus')}hud();if(G.year%5===0)save()}
-function blocked(wx,wy){let a=Math.floor(wx/T),b=Math.floor(wy/T),t=tAt(a,b);return !t||t.t==='mountain'||!!bAt(a,b)}
-function update(dt){for(let v of G.villagers){let dx=v.tx-v.x,dy=v.ty-v.y,d=Math.hypot(dx,dy);if(d<5){target(v);continue}let step=v.speed*dt;let nx=v.x+dx/d*step,ny=v.y+dy/d*step;if(!blocked(nx,v.y))v.x=nx;if(!blocked(v.x,ny))v.y=ny;v.phase+=dt*8}if(G.wolf.alive){let n=G.villagers.sort((a,b)=>Math.hypot(a.x-G.wolf.x,a.y-G.wolf.y)-Math.hypot(b.x-G.wolf.x,b.y-G.wolf.y))[0];if(n){let dx=n.x-G.wolf.x,dy=n.y-G.wolf.y,d=Math.hypot(dx,dy);G.wolf.x+=dx/d*55*dt;G.wolf.y+=dy/d*55*dt;G.wolf.phase+=dt*8}}}
+function update(dt){
+  for(let v of G.villagers){
+    if(blocked(v.x,v.y)){
+      let sp=findFreeTileNear(Math.floor(v.x/T),Math.floor(v.y/T),5);
+      let cx=(sp.x+.5)*T,cy=(sp.y+.5)*T;
+      let dx=cx-v.x,dy=cy-v.y,d=Math.hypot(dx,dy)||1;
+      v.x+=dx/d*v.speed*dt*1.5;v.y+=dy/d*v.speed*dt*1.5;
+      v.tx=cx;v.ty=cy;continue;
+    }
+    let dx=v.tx-v.x,dy=v.ty-v.y,d=Math.hypot(dx,dy);
+    if(d<8){target(v,v.workAt!=null);v.stuck=0;continue}
+    let sx=0,sy=0;
+    for(let o of G.villagers){
+      if(o===v)continue;
+      let ox=v.x-o.x,oy=v.y-o.y,od=Math.hypot(ox,oy);
+      if(od>0.01&&od<20){let push=(20-od)/20;sx+=ox/od*push*60;sy+=oy/od*push*60}
+    }
+    let vx=dx/d*v.speed+sx,vy=dy/d*v.speed+sy;
+    let vm=Math.hypot(vx,vy);
+    if(vm>v.speed*1.6){vx*=v.speed*1.6/vm;vy*=v.speed*1.6/vm}
+    let nx=v.x+vx*dt,ny=v.y+vy*dt;
+    let moved=false;
+    if(!blocked(nx,v.y)){v.x=nx;moved=true}
+    if(!blocked(v.x,ny)){v.y=ny;moved=true}
+    if(!moved){v.stuck+=dt}
+    else{let prog=Math.hypot(v.x-v.lastX,v.y-v.lastY);if(prog<v.speed*dt*0.3)v.stuck+=dt;else v.stuck=Math.max(0,v.stuck-dt*0.5)}
+    v.lastX=v.x;v.lastY=v.y;
+    if(v.stuck>1.1){v.stuck=0;target(v,true)}
+    v.phase+=dt*8;
+  }
+  if(G.wolf.alive){
+    let n=G.villagers.sort((a,b)=>Math.hypot(a.x-G.wolf.x,a.y-G.wolf.y)-Math.hypot(b.x-G.wolf.x,b.y-G.wolf.y))[0];
+    if(n){
+      let dx=n.x-G.wolf.x,dy=n.y-G.wolf.y,d=Math.hypot(dx,dy);
+      if(d>1){G.wolf.x+=dx/d*55*dt;G.wolf.y+=dy/d*55*dt}
+      G.wolf.phase+=dt*8;
+    }
+  }
+}
 function poly(points,fill,stroke='#26323a'){ctx.beginPath();ctx.moveTo(...points[0]);for(let p of points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke()}}
+
+// ===== CHEMINS =====
+function drawPathTile(px,py,tx,ty){
+  ctx.fillStyle='#b8b2a0';ctx.fillRect(px,py,T,T);
+  for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+    const ox=px+i*30,oy=py+j*30;
+    const seed=((tx*7+ty*13+i*3+j*5)%7)-3;
+    const tone=195+seed*4;
+    ctx.fillStyle=`rgb(${tone},${tone-5},${tone-22})`;
+    ctx.fillRect(ox+2,oy+2,26,26);
+    ctx.strokeStyle='rgba(80,72,58,0.4)';ctx.lineWidth=1;
+    ctx.strokeRect(ox+2,oy+2,26,26);
+    ctx.fillStyle='rgba(255,250,240,0.15)';
+    ctx.fillRect(ox+3,oy+3,24,4);
+  }
+  ctx.fillStyle='rgba(130,150,110,0.22)';
+  for(let i=0;i<3;i++){
+    const ox=((tx*29+ty*17+i*13)%42)+9,oy=((ty*23+tx*19+i*11)%42)+9;
+    ctx.beginPath();ctx.arc(px+ox,py+oy,1.8,0,Math.PI*2);ctx.fill();
+  }
+}
+function drawPathBorder(px,py,tx,ty,th){
+  const dx=tx-th.x,dy=ty-th.y;
+  ctx.strokeStyle='#6a5c48';ctx.lineWidth=4;ctx.lineCap='square';
+  if(dy===-2){ctx.beginPath();ctx.moveTo(px,py+2);ctx.lineTo(px+T,py+2);ctx.stroke()}
+  if(dy===2){ctx.beginPath();ctx.moveTo(px,py+T-2);ctx.lineTo(px+T,py+T-2);ctx.stroke()}
+  if(dx===-2){ctx.beginPath();ctx.moveTo(px+2,py);ctx.lineTo(px+2,py+T);ctx.stroke()}
+  if(dx===2){ctx.beginPath();ctx.moveTo(px+T-2,py);ctx.lineTo(px+T-2,py+T);ctx.stroke()}
+}
+
+// ===== LANTERNES =====
+function getLanternPositions(){
+  const th=townHallPos();if(!th)return [];
+  const out=[];
+  const offs=[[-2,-2],[2,-2],[-2,2],[2,2],[0,-2],[0,2],[-2,0],[2,0]];
+  for(const [dx,dy] of offs){
+    const tx=th.x+dx,ty=th.y+dy;
+    if(bAt(tx,ty))continue;
+    if(G.ruins.some(r=>r.x===tx&&r.y===ty))continue;
+    const tile=tAt(tx,ty);if(!tile||tile.t!=='snow')continue;
+    out.push({tx,ty});
+  }
+  return out;
+}
+function drawLanternPosts(){
+  const positions=getLanternPositions();
+  for(const p of positions){
+    const px=(p.tx+.5)*T,py=(p.ty+.5)*T;
+    ctx.fillStyle='rgba(40,50,60,0.22)';
+    ctx.beginPath();ctx.ellipse(px,py+11,7,3,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#4a4034';ctx.fillRect(px-2,py-6,4,18);
+    ctx.strokeStyle='#2a2420';ctx.lineWidth=1;ctx.strokeRect(px-2,py-6,4,18);
+    ctx.fillStyle='#d9c290';
+    ctx.beginPath();ctx.arc(px,py-8,5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#3a3024';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle='#3a3024';
+    ctx.beginPath();ctx.moveTo(px-6,py-10);ctx.lineTo(px+6,py-10);ctx.lineTo(px+4,py-15);ctx.lineTo(px-4,py-15);ctx.closePath();ctx.fill();
+  }
+}
+function drawLanternLights(alpha){
+  if(alpha<=0.02)return;
+  const positions=getLanternPositions();
+  for(const p of positions){
+    const px=(p.tx+.5)*T,py=(p.ty+.5)*T;
+    const grad=ctx.createRadialGradient(px,py-8,0,px,py-8,42);
+    grad.addColorStop(0,`rgba(255,235,160,${alpha*0.75})`);
+    grad.addColorStop(0.4,`rgba(255,190,90,${alpha*0.32})`);
+    grad.addColorStop(1,'rgba(255,140,40,0)');
+    ctx.fillStyle=grad;
+    ctx.beginPath();ctx.arc(px,py-8,42,0,Math.PI*2);ctx.fill();
+  }
+}
+function drawBuildingLights(alpha){
+  if(alpha<=0.02)return;
+  for(const b of G.buildings){
+    const px=b.x*T,py=b.y*T;
+    const isTower=b.type==='tower';
+    const spots=isTower?[{x:px+30,y:py+3},{x:px+30,y:py+42}]:[{x:px+18,y:py+35},{x:px+42,y:py+35},{x:px+30,y:py+46}];
+    for(const s of spots){
+      const radius=isTower?36:34;
+      const grad=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,radius);
+      grad.addColorStop(0,`rgba(255,225,135,${alpha*0.6})`);
+      grad.addColorStop(0.45,`rgba(255,185,85,${alpha*0.24})`);
+      grad.addColorStop(1,'rgba(255,140,40,0)');
+      ctx.fillStyle=grad;
+      ctx.beginPath();ctx.arc(s.x,s.y,radius,0,Math.PI*2);ctx.fill();
+    }
+  }
+}
 
 function drawTerrain(){
   const sx=Math.max(0,Math.floor((G.cam.x-VW/2/G.cam.z)/T)-2),ex=Math.min(W,Math.ceil((G.cam.x+VW/2/G.cam.z)/T)+2);
   const sy=Math.max(0,Math.floor((G.cam.y-VH/2/G.cam.z)/T)-2),ey=Math.min(H,Math.ceil((G.cam.y+VH/2/G.cam.z)/T)+2);
+  const th=townHallPos();
   for(let ty=sy;ty<ey;ty++)for(let tx=sx;tx<ex;tx++){
     const q=tAt(tx,ty);if(!q)continue;
     const px=tx*T,py=ty*T,shade=.97+q.v*.07;
     ctx.fillStyle=`rgb(${Math.floor(229*shade)},${Math.floor(240*shade)},${Math.floor(248*shade)})`;
     ctx.fillRect(px,py,T,T);
     ctx.strokeStyle='rgba(151,180,201,.10)';ctx.lineWidth=1;ctx.strokeRect(px,py,T,T);
+    if(th&&q.t==='snow'&&!bAt(tx,ty)&&Math.abs(tx-th.x)<=2&&Math.abs(ty-th.y)<=2){
+      drawPathTile(px,py,tx,ty);
+      drawPathBorder(px,py,tx,ty,th);
+      continue;
+    }
     for(let i=0;i<5;i++){
       const ox=((tx*37+ty*19+i*23)%49)+5,oy=((ty*31+tx*13+i*17)%49)+5;
       const rx=5+(i%3)*3,ry=2+(i%2);
@@ -168,10 +298,9 @@ function drawTerrain(){
       ctx.beginPath();ctx.ellipse(px+ox,py+oy,rx,ry,-.12,0,Math.PI*2);ctx.fill();
     }
     if(q.t==='mountain'){
-      const cx=px+30,base=py+57,seed=(tx*7+ty*11)%4;
+      const cx=px+30,base=py+57;
       ctx.fillStyle='rgba(49,67,86,.18)';ctx.beginPath();ctx.ellipse(cx,base+3,35,6,0,0,7);ctx.fill();
-      const left=[[px-17,base],[px+1,py+25],[px+12,py+31],[cx-2,py-48],[px+42,py+25],[px+55,py+18],[px+78,base]];
-      poly(left,'#71869d','#253448');
+      poly([[px-17,base],[px+1,py+25],[px+12,py+31],[cx-2,py-48],[px+42,py+25],[px+55,py+18],[px+78,base]],'#71869d','#253448');
       poly([[cx-2,py-48],[px+15,py+4],[px+27,py-2],[px+39,py+14],[px+42,py+25],[px+27,py+17],[px+17,py+25]],'#f8fcff','#253448');
       poly([[px+1,py+25],[px+12,py+31],[cx-2,py-48],[px+15,py+4],[px+6,py+15]],'#9aadc0','#253448');
       ctx.strokeStyle='rgba(35,52,72,.5)';ctx.lineWidth=2;
@@ -263,10 +392,10 @@ function drawWolf(){
   ctx.strokeStyle='#353442';ctx.lineWidth=3;for(let i=-1;i<=1;i+=2){ctx.beginPath();ctx.moveTo(w.x+i*7,w.y+5+b);ctx.lineTo(w.x+i*8,w.y+13+b);ctx.stroke()}
   ctx.fillStyle='#e84b55';ctx.beginPath();ctx.arc(w.x+14,w.y-6+b,1.8,0,7);ctx.fill();
 }
-
 function render(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.fillStyle='#eaf4fa';ctx.fillRect(0,0,VW,VH);
+  // Scene pass
   ctx.save();
   ctx.translate(VW/2,VH/2);
   ctx.scale(G.cam.z,G.cam.z);
@@ -275,31 +404,78 @@ function render(){
   drawRuins();
   drawBuildings();
   drawMerchant();
+  drawLanternPosts();
   drawVillagers();
   drawWolf();
   ctx.restore();
+  // Season tint
   const s=G.year%4;
-  if(s===3){
-    ctx.fillStyle='rgba(200,220,240,0.18)';ctx.fillRect(0,0,VW,VH);
-    ctx.fillStyle='rgba(255,255,255,.85)';
-    for(const p of snowParticles){p.x+=p.vx;p.y+=p.vy;if(p.y>VH){p.y=-10;p.x=Math.random()*VW}ctx.beginPath();ctx.arc(p.x,p.y,p.s,0,7);ctx.fill()}
-  }else if(s===2){ctx.fillStyle='rgba(255,150,60,0.09)';ctx.fillRect(0,0,VW,VH)}
+  if(s===2){ctx.fillStyle='rgba(255,150,60,0.09)';ctx.fillRect(0,0,VW,VH)}
   else if(s===0){ctx.fillStyle='rgba(150,220,150,0.05)';ctx.fillRect(0,0,VW,VH)}
+  // Darkness overlay
+  const dark=darknessLevel();
+  const isWinter=s===3;
+  const overlay=dark*0.55+(isWinter?0.12:0);
+  if(overlay>0.01){ctx.fillStyle=`rgba(10,20,40,${overlay})`;ctx.fillRect(0,0,VW,VH)}
+  // Lights over darkness
+  const lightsAlpha=isWinter?Math.max(0.55,dark):dark;
+  if(lightsAlpha>0.05){
+    ctx.save();
+    ctx.translate(VW/2,VH/2);
+    ctx.scale(G.cam.z,G.cam.z);
+    ctx.translate(-G.cam.x,-G.cam.y);
+    ctx.globalCompositeOperation='lighter';
+    drawBuildingLights(lightsAlpha);
+    drawLanternLights(lightsAlpha);
+    ctx.restore();
+  }
+  // Winter snow particles
+  if(isWinter){
+    ctx.fillStyle='rgba(200,220,240,0.15)';ctx.fillRect(0,0,VW,VH);
+    ctx.fillStyle='rgba(255,255,255,.85)';
+    for(const p of snowParticles){
+      p.x+=p.vx;p.y+=p.vy;
+      if(p.y>VH){p.y=-10;p.x=Math.random()*VW}
+      ctx.beginPath();ctx.arc(p.x,p.y,p.s,0,7);ctx.fill();
+    }
+  }
 }
 let pointers=new Map(),pinch=0;
 c.onpointerdown=e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,m:false});if(pointers.size===2){let p=[...pointers.values()];pinch=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}};
 c.onpointermove=e=>{let p=pointers.get(e.pointerId);if(!p)return;let dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(e.clientX-p.sx)+Math.abs(e.clientY-p.sy)>7)p.m=true;if(pointers.size===1){G.cam.x-=dx/G.cam.z;G.cam.y-=dy/G.cam.z}else if(pointers.size===2){let a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch)G.cam.z=Math.max(.4,Math.min(2.5,G.cam.z*d/pinch));pinch=d}p.x=e.clientX;p.y=e.clientY};
 c.onpointerup=e=>{let p=pointers.get(e.pointerId);pointers.delete(e.pointerId);if(pointers.size<2)pinch=0;if(!p||p.m)return;let wx=(e.clientX-VW/2)/G.cam.z+G.cam.x,wy=(e.clientY-VH/2)/G.cam.z+G.cam.y,a=Math.floor(wx/T),b=Math.floor(wy/T);if(G.wolf.alive&&Math.hypot(wx-G.wolf.x,wy-G.wolf.y)<45){G.wolf.alive=false;G.r.mood=Math.min(100,G.r.mood+10);log('🐺 Loup chassé ! +10 humeur');hud();return}if(G.mode){place(a,b);return}if(clickMerchant(a,b))return;const ruin=G.ruins.find(r=>r.x===a&&r.y===b&&!r.explored);if(ruin){openRuin(ruin);return}let q=bAt(a,b);if(q)panel(q)};
 c.onwheel=e=>{e.preventDefault();G.cam.z=Math.max(.4,Math.min(2.5,G.cam.z*Math.exp(-e.deltaY*.0012)))};
-let yearTimer=0,last=0;function loop(now){if(!last)last=now;let dt=Math.min(.1,(now-last)/1000);last=now;if(G.started&&!G.paused){yearTimer+=dt*1000*G.admin.speed;while(yearTimer>=6000){yearTimer-=6000;tick()}update(Math.min(.35,dt*G.admin.speed))}render();requestAnimationFrame(loop)}
-function start(name){G.chief=name;G.started=true;G.seed=Date.now();genTerrain();let a=20,b=15;for(let r=0;r<12;r++){let found=false;for(let dy=-r;dy<=r&&!found;dy++)for(let dx=-r;dx<=r&&!found;dx++){let xx=a+dx,yy=b+dy,q=tAt(xx,yy);if(q&&q.t==='snow'){a=xx;b=yy;found=true}}if(found)break}G.buildings=[{x:a,y:b,type:'townhall',level:1}];G.ruins=[];clearTownHallArea();genRuins();G.cam.x=(a+.5)*T;G.cam.y=(b+.5)*T;G.villagers=[];for(let i=0;i<Math.min(40,Math.ceil(G.r.pop/15));i++)spawnVillager();yearTimer=0;document.querySelector('#start').style.display='none';menu();hud();save();log('👑 '+name+' fonde le village — Année 120')}
+let yearTimer=0,last=0;
+function loop(now){
+  if(!last)last=now;
+  let dt=Math.min(.1,(now-last)/1000);
+  last=now;
+  if(G.started&&!G.paused){
+    yearTimer+=dt*1000*G.admin.speed;
+    while(yearTimer>=6000){yearTimer-=6000;tick()}
+    update(Math.min(.35,dt*G.admin.speed));
+    G.timeOfDay=(G.timeOfDay+dt*G.admin.speed/G.dayCycle)%1;
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+function start(name){G.chief=name;G.started=true;G.seed=Date.now();genTerrain();let a=20,b=15;for(let r=0;r<12;r++){let found=false;for(let dy=-r;dy<=r&&!found;dy++)for(let dx=-r;dx<=r&&!found;dx++){let xx=a+dx,yy=b+dy,q=tAt(xx,yy);if(q&&q.t==='snow'){a=xx;b=yy;found=true}}if(found)break}G.buildings=[{x:a,y:b,type:'townhall',level:1}];G.ruins=[];clearTownHallArea();genRuins();G.cam.x=(a+.5)*T;G.cam.y=(b+.5)*T;G.villagers=[];for(let i=0;i<Math.min(40,Math.ceil(G.r.pop/15));i++)spawnVillager();yearTimer=0;G.timeOfDay=0.5;document.querySelector('#start').style.display='none';menu();hud();save();log('👑 '+name+' fonde le village — Année 120')}
 document.querySelector('#go').onclick=()=>{let n=document.querySelector('#name').value.trim();if(n)start(n);else log('❌ Entrez un nom')};
-function load(){try{let d=JSON.parse(localStorage.getItem('nostris_save'));if(!d)return false;G.chief=d.chief||'Chef';G.year=d.year||120;G.r={...G.r,...d.r};G.seed=d.seed||1;G.admin={...G.admin,...d.admin};G.armory={...G.armory,...(d.armory||{})};G.research={...G.research,...(d.research||{})};G.nextMerchant=d.nextMerchant||128;G.merchant=d.merchant||null;genTerrain();G.buildings=d.buildings.map(({workers,...b})=>b);G.ruins=d.ruins||[];if(!G.ruins.length)genRuins();clearTownHallArea();G.villagers=[];for(let i=0;i<Math.min(40,Math.ceil(G.r.pop/15));i++)spawnVillager();for(let bd of d.buildings)for(let i=0;i<(bd.workers||0);i++){let v=G.villagers.find(v=>v.job==='idle');if(v){v.job=BUILDING_JOBS[bd.type]||'idle';v.workAt={x:bd.x,y:bd.y}}}let th=G.buildings.find(b=>b.type==='townhall');if(th){G.cam.x=(th.x+.5)*T;G.cam.y=(th.y+.5)*T}return true}catch(e){return false}}
+function load(){try{let d=JSON.parse(localStorage.getItem('nostris_save'));if(!d)return false;G.chief=d.chief||'Chef';G.year=d.year||120;G.r={...G.r,...d.r};G.seed=d.seed||1;G.admin={...G.admin,...d.admin};G.armory={...G.armory,...(d.armory||{})};G.research={...G.research,...(d.research||{})};G.nextMerchant=d.nextMerchant||128;G.merchant=d.merchant||null;genTerrain();G.buildings=d.buildings.map(({workers,...b})=>b);G.ruins=d.ruins||[];if(!G.ruins.length)genRuins();clearTownHallArea();G.villagers=[];for(let i=0;i<Math.min(40,Math.ceil(G.r.pop/15));i++)spawnVillager();for(let bd of d.buildings)for(let i=0;i<(bd.workers||0);i++){let v=G.villagers.find(v=>v.job==='idle');if(v){v.job=BUILDING_JOBS[bd.type]||'idle';v.workAt={x:bd.x,y:bd.y}}}let th=G.buildings.find(b=>b.type==='townhall');if(th){G.cam.x=(th.x+.5)*T;G.cam.y=(th.y+.5)*T}G.timeOfDay=0.5;return true}catch(e){return false}}
 window.continueGame=()=>{if(!load()){log('Aucune sauvegarde valide');return}G.started=true;document.querySelector('#start').style.display='none';menu();hud();log('💾 Partie chargée')};
 function admin(){let m=document.querySelector('#adminModal');m.style.display='flex';if(!G.admin.unlocked){m.innerHTML='<div class="panel-box"><h3>🔒 Accès administrateur</h3><input id="adminCode" placeholder="Code secret"><br><button class="action" onclick="unlock()">Valider</button><button class="action" onclick="closeAdmin()">Fermer</button></div>'}else{m.innerHTML=`<div class="panel-box"><h3>⚙️ Panneau admin</h3><p>Année : ${G.year}</p><button class="action" onclick="toggleUnlimited()">${G.admin.unlimited?'Désactiver':'Activer'} ressources illimitées</button><p>Vitesse du temps</p>${[1,2,5,10].map(s=>`<button class="action" onclick="setSpeed(${s})">×${s}</button>`).join('')}<p><input id="adminYear" type="number" placeholder="Nouvelle année"></p><button class="action" onclick="setYear()">Changer année</button><button class="action danger" onclick="newGame()">Nouvelle partie</button><button class="action" onclick="closeAdmin()">Fermer</button></div>`}}
 window.unlock=()=>{if(document.querySelector('#adminCode').value===String.fromCharCode(49,50,34,39,53)){G.admin.unlocked=true;admin()}else log('Code incorrect')};
-window.closeAdmin=()=>document.querySelector('#adminModal').style.display='none';window.toggleUnlimited=()=>{G.admin.unlimited=!G.admin.unlimited;if(G.admin.unlimited)G.r.food=G.r.wood=G.r.stone=9999;hud();admin()};window.setSpeed=s=>{G.admin.speed=s;hud();admin()};window.setYear=()=>{let n=+document.querySelector('#adminYear').value;if(n>=0&&n<=9999){G.year=n;hud();admin();save()}};window.newGame=()=>{if(confirm('Nouvelle partie ?')){localStorage.removeItem('nostris_save');location.reload()}};
-document.querySelector('#adminBtn').onclick=admin;document.querySelector('#buildingPanel').onclick=e=>{if(e.target.id==='buildingPanel')closePanel()};document.querySelector('#adminModal').onclick=e=>{if(e.target.id==='adminModal')closeAdmin()};document.querySelector('#merchantModal').onclick=e=>{if(e.target.id==='merchantModal')closeMerchant()};
-genTerrain();menu();hud();if(localStorage.getItem('nostris_save'))document.querySelector('#continueBtn').style.display='inline-block';requestAnimationFrame(loop);
+window.closeAdmin=()=>document.querySelector('#adminModal').style.display='none';
+window.toggleUnlimited=()=>{G.admin.unlimited=!G.admin.unlimited;if(G.admin.unlimited)G.r.food=G.r.wood=G.r.stone=9999;hud();admin()};
+window.setSpeed=s=>{G.admin.speed=s;hud();admin()};
+window.setYear=()=>{let n=+document.querySelector('#adminYear').value;if(n>=0&&n<=9999){G.year=n;hud();admin();save()}};
+window.newGame=()=>{if(confirm('Nouvelle partie ?')){localStorage.removeItem('nostris_save');location.reload()}};
+document.querySelector('#adminBtn').onclick=admin;
+document.querySelector('#buildingPanel').onclick=e=>{if(e.target.id==='buildingPanel')closePanel()};
+document.querySelector('#adminModal').onclick=e=>{if(e.target.id==='adminModal')closeAdmin()};
+document.querySelector('#merchantModal').onclick=e=>{if(e.target.id==='merchantModal')closeMerchant()};
+genTerrain();menu();hud();
+if(localStorage.getItem('nostris_save'))document.querySelector('#continueBtn').style.display='inline-block';
+requestAnimationFrame(loop);
 </script>
 </body></html>
