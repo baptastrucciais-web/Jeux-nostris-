@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Les Nostris 0.8.0 — Saisons, Recherche & Ruines</title>
+<title>Les Nostris 0.8.1 — Saisons, Recherche & Ruines</title>
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#101b2a;color:#fff;font-family:Georgia,"Segoe UI",sans-serif;user-select:none}
 canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
@@ -40,7 +40,7 @@ button{font-family:inherit}.action{padding:11px 16px;margin:4px;background:linea
 <div id="wolfAlert">🐺 Un loup rôde ! Tapez dessus</div><div id="modeHint"></div>
 <div id="menu"></div><div id="log"></div><button id="adminBtn">⚙️</button>
 <div id="adminModal"></div><div id="eventModal"></div><div id="buildingPanel"></div><div id="merchantModal"></div>
-<div id="start"><div class="box"><h1>LES NOSTRIS</h1><p>Clan des Neiges — Année 120</p><input id="name" maxlength="20" placeholder="Nom du chef de la meute"><br><button class="action" id="go">FONDER LE VILLAGE</button><button class="action" id="continueBtn" style="display:none" onclick="continueGame()">▶ Continuer</button><p style="opacity:.6;font-size:11px">v0.8.0 — saisons, recherche & ruines</p></div></div>
+<div id="start"><div class="box"><h1>LES NOSTRIS</h1><p>Clan des Neiges — Année 120</p><input id="name" maxlength="20" placeholder="Nom du chef de la meute"><br><button class="action" id="go">FONDER LE VILLAGE</button><button class="action" id="continueBtn" style="display:none" onclick="continueGame()">▶ Continuer</button><p style="opacity:.6;font-size:11px">v0.8.1 — saisons, recherche & ruines</p></div></div>
 <script>
 const c=document.querySelector('#c'),ctx=c.getContext('2d');let VW=innerWidth,VH=innerHeight,DPR=1;
 function resize(){VW=innerWidth;VH=innerHeight;DPR=Math.min(2,devicePixelRatio||1);c.width=VW*DPR;c.height=VH*DPR}addEventListener('resize',resize);resize();
@@ -58,10 +58,10 @@ const BUILDINGS={
 const JOBS={idle:{name:'Oisif',color:'#7d9bb2',icon:'💤'},wood:{name:'Bûcheron',color:'#8a6746',icon:'🪓'},stone:{name:'Mineur',color:'#858d9a',icon:'⛏️'},food:{name:'Chasseur',color:'#75964d',icon:'🏹'},faith:{name:'Chaman',color:'#a58acb',icon:'✨'},warrior:{name:'Guerrier',color:'#a94b42',icon:'⚔️'},worker:{name:'Ouvrier',color:'#d2a44f',icon:'🔨'},lover:{name:'Amoureux',color:'#c76e9b',icon:'💕'}};
 const BUILDING_JOBS={workshop:'wood',cabin:'food',sanctuary:'faith',tower:'warrior',warehouse:'worker',palais:'lover'},WORKER_CAP={1:4,2:8,3:12};
 const SEASONS=[
- {name:'Printemps',icon:'🌸',foodMod:1.1,woodMod:1,moodMod:0,tint:'rgba(150,220,150,0.05)'},
- {name:'Été',icon:'☀️',foodMod:1.3,woodMod:1,moodMod:1,tint:null},
- {name:'Automne',icon:'🍂',foodMod:1,woodMod:1.3,moodMod:0,tint:'rgba(255,150,60,0.09)'},
- {name:'Hiver',icon:'❄️',foodMod:0.5,woodMod:1,moodMod:-3,tint:'rgba(200,220,240,0.18)'}
+ {name:'Printemps',icon:'🌸',foodMod:1.1,woodMod:1,moodMod:0},
+ {name:'Été',icon:'☀️',foodMod:1.3,woodMod:1,moodMod:1},
+ {name:'Automne',icon:'🍂',foodMod:1,woodMod:1.3,moodMod:0},
+ {name:'Hiver',icon:'❄️',foodMod:0.5,woodMod:1,moodMod:-3}
 ];
 const RESEARCH={
  plow:{name:'Charrue',icon:'🌾',desc:'+2 🍖 par cabane',w:60,s:40,req:1},
@@ -94,6 +94,19 @@ const G={started:false,chief:'',year:120,r:{pop:500,food:180,wood:90,stone:45,mo
 function rng(seed){let s=seed%233280;return()=>((s=(s*9301+49297)%233280)/233280)}
 function genTerrain(){G.terrain=[];let r=rng(G.seed);for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){let n=r();G.terrain.push({x:xx,y,t:n>.925?'mountain':n>.79?'tree':n>.70?'rock':'snow',v:r(),seed:r()})}}
 const tAt=(a,b)=>a<0||b<0||a>=W||b>=H?null:G.terrain[b*W+a],bAt=(a,b)=>G.buildings.find(q=>q.x===a&&q.y===b);
+
+// ===== DÉGAGEMENT 5×5 AUTOUR DE L'HÔTEL DE VILLE =====
+function clearTownHallArea(){
+  const th=G.buildings.find(b=>b.type==='townhall');
+  if(!th)return;
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const tx=th.x+dx,ty=th.y+dy;
+    const tile=tAt(tx,ty);
+    if(tile&&tile.t!=='snow')tile.t='snow';
+  }
+  G.ruins=G.ruins.filter(r=>Math.abs(r.x-th.x)>2||Math.abs(r.y-th.y)>2);
+}
+
 function warriorPower(){return G.research.lances?2.5:2}
 function weaponDefense(){return Object.entries(G.armory||{}).reduce((sum,[key,count])=>sum+(MERCHANT_ITEMS[key]?.def||0)*count,0)}
 function totals(){let o={pop:0,storage:0,mood:0,wood:0,food:0,defense:0,repro:0};for(let b of G.buildings)for(let k in BUILDINGS[b.type].effects[b.level-1])o[k]=(o[k]||0)+BUILDINGS[b.type].effects[b.level-1][k];if(G.research.plow)o.food=(o.food||0)+2*G.buildings.filter(b=>b.type==='cabin').length;return o}
@@ -279,9 +292,9 @@ c.onpointermove=e=>{let p=pointers.get(e.pointerId);if(!p)return;let dx=e.client
 c.onpointerup=e=>{let p=pointers.get(e.pointerId);pointers.delete(e.pointerId);if(pointers.size<2)pinch=0;if(!p||p.m)return;let wx=(e.clientX-VW/2)/G.cam.z+G.cam.x,wy=(e.clientY-VH/2)/G.cam.z+G.cam.y,a=Math.floor(wx/T),b=Math.floor(wy/T);if(G.wolf.alive&&Math.hypot(wx-G.wolf.x,wy-G.wolf.y)<45){G.wolf.alive=false;G.r.mood=Math.min(100,G.r.mood+10);log('🐺 Loup chassé ! +10 humeur');hud();return}if(G.mode){place(a,b);return}if(clickMerchant(a,b))return;const ruin=G.ruins.find(r=>r.x===a&&r.y===b&&!r.explored);if(ruin){openRuin(ruin);return}let q=bAt(a,b);if(q)panel(q)};
 c.onwheel=e=>{e.preventDefault();G.cam.z=Math.max(.4,Math.min(2.5,G.cam.z*Math.exp(-e.deltaY*.0012)))};
 let yearTimer=0,last=0;function loop(now){if(!last)last=now;let dt=Math.min(.1,(now-last)/1000);last=now;if(G.started&&!G.paused){yearTimer+=dt*1000*G.admin.speed;while(yearTimer>=6000){yearTimer-=6000;tick()}update(Math.min(.35,dt*G.admin.speed))}render();requestAnimationFrame(loop)}
-function start(name){G.chief=name;G.started=true;G.seed=Date.now();genTerrain();let a=20,b=15;for(let r=0;r<12;r++){let found=false;for(let dy=-r;dy<=r&&!found;dy++)for(let dx=-r;dx<=r&&!found;dx++){let xx=a+dx,yy=b+dy,q=tAt(xx,yy);if(q&&q.t==='snow'){a=xx;b=yy;found=true}}if(found)break}G.buildings=[{x:a,y:b,type:'townhall',level:1}];genRuins();G.cam.x=(a+.5)*T;G.cam.y=(b+.5)*T;G.villagers=[];for(let i=0;i<Math.min(40,Math.ceil(G.r.pop/15));i++)spawnVillager();yearTimer=0;document.querySelector('#start').style.display='none';menu();hud();save();log('👑 '+name+' fonde le village — Année 120')}
+function start(name){G.chief=name;G.started=true;G.seed=Date.now();genTerrain();let a=20,b=15;for(let r=0;r<12;r++){let found=false;for(let dy=-r;dy<=r&&!found;dy++)for(let dx=-r;dx<=r&&!found;dx++){let xx=a+dx,yy=b+dy,q=tAt(xx,yy);if(q&&q.t==='snow'){a=xx;b=yy;found=true}}if(found)break}G.buildings=[{x:a,y:b,type:'townhall',level:1}];G.ruins=[];clearTownHallArea();genRuins();G.cam.x=(a+.5)*T;G.cam.y=(b+.5)*T;G.villagers=[];for(let i=0;i<Math.min(40,Math.ceil(G.r.pop/15));i++)spawnVillager();yearTimer=0;document.querySelector('#start').style.display='none';menu();hud();save();log('👑 '+name+' fonde le village — Année 120')}
 document.querySelector('#go').onclick=()=>{let n=document.querySelector('#name').value.trim();if(n)start(n);else log('❌ Entrez un nom')};
-function load(){try{let d=JSON.parse(localStorage.getItem('nostris_save'));if(!d)return false;G.chief=d.chief||'Chef';G.year=d.year||120;G.r={...G.r,...d.r};G.seed=d.seed||1;G.admin={...G.admin,...d.admin};G.armory={...G.armory,...(d.armory||{})};G.research={...G.research,...(d.research||{})};G.nextMerchant=d.nextMerchant||128;G.merchant=d.merchant||null;genTerrain();G.buildings=d.buildings.map(({workers,...b})=>b);G.ruins=d.ruins||[];if(!G.ruins.length)genRuins();G.villagers=[];for(let i=0;i<Math.min(40,Math.ceil(G.r.pop/15));i++)spawnVillager();for(let bd of d.buildings)for(let i=0;i<(bd.workers||0);i++){let v=G.villagers.find(v=>v.job==='idle');if(v){v.job=BUILDING_JOBS[bd.type]||'idle';v.workAt={x:bd.x,y:bd.y}}}let th=G.buildings.find(b=>b.type==='townhall');if(th){G.cam.x=(th.x+.5)*T;G.cam.y=(th.y+.5)*T}return true}catch(e){return false}}
+function load(){try{let d=JSON.parse(localStorage.getItem('nostris_save'));if(!d)return false;G.chief=d.chief||'Chef';G.year=d.year||120;G.r={...G.r,...d.r};G.seed=d.seed||1;G.admin={...G.admin,...d.admin};G.armory={...G.armory,...(d.armory||{})};G.research={...G.research,...(d.research||{})};G.nextMerchant=d.nextMerchant||128;G.merchant=d.merchant||null;genTerrain();G.buildings=d.buildings.map(({workers,...b})=>b);G.ruins=d.ruins||[];if(!G.ruins.length)genRuins();clearTownHallArea();G.villagers=[];for(let i=0;i<Math.min(40,Math.ceil(G.r.pop/15));i++)spawnVillager();for(let bd of d.buildings)for(let i=0;i<(bd.workers||0);i++){let v=G.villagers.find(v=>v.job==='idle');if(v){v.job=BUILDING_JOBS[bd.type]||'idle';v.workAt={x:bd.x,y:bd.y}}}let th=G.buildings.find(b=>b.type==='townhall');if(th){G.cam.x=(th.x+.5)*T;G.cam.y=(th.y+.5)*T}return true}catch(e){return false}}
 window.continueGame=()=>{if(!load()){log('Aucune sauvegarde valide');return}G.started=true;document.querySelector('#start').style.display='none';menu();hud();log('💾 Partie chargée')};
 function admin(){let m=document.querySelector('#adminModal');m.style.display='flex';if(!G.admin.unlocked){m.innerHTML='<div class="panel-box"><h3>🔒 Accès administrateur</h3><input id="adminCode" placeholder="Code secret"><br><button class="action" onclick="unlock()">Valider</button><button class="action" onclick="closeAdmin()">Fermer</button></div>'}else{m.innerHTML=`<div class="panel-box"><h3>⚙️ Panneau admin</h3><p>Année : ${G.year}</p><button class="action" onclick="toggleUnlimited()">${G.admin.unlimited?'Désactiver':'Activer'} ressources illimitées</button><p>Vitesse du temps</p>${[1,2,5,10].map(s=>`<button class="action" onclick="setSpeed(${s})">×${s}</button>`).join('')}<p><input id="adminYear" type="number" placeholder="Nouvelle année"></p><button class="action" onclick="setYear()">Changer année</button><button class="action danger" onclick="newGame()">Nouvelle partie</button><button class="action" onclick="closeAdmin()">Fermer</button></div>`}}
 window.unlock=()=>{if(document.querySelector('#adminCode').value===String.fromCharCode(49,50,34,39,53)){G.admin.unlocked=true;admin()}else log('Code incorrect')};
